@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from backend import db
 from backend.config import ROOT, settings
-from backend.routes import bases, battle, profile, village
+from backend.routes import bases, battle, profile, upload, village
 from backend.security import SECURITY_HEADERS
 
 log = logging.getLogger("warmind")
@@ -82,4 +82,5 @@ app.include_router(bases.router)
 app.include_router(profile.router)
 app.include_router(battle.router)
 app.include_router(village.router)
+app.include_router(upload.router)
 

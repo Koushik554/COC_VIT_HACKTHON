@@ -43,7 +43,7 @@ def check_base_id(base_id: str) -> str:
 
 
 # ---------- rate limiting (in memory, per client IP) ----------
-LIMITS = {"simulate": 30, "battle": 10, "coc": 10, "write": 30}  # requests per minute
+LIMITS = {"simulate": 30, "battle": 10, "coc": 10, "write": 30, "vision": 10}  # requests per minute
 MAX_SOCKETS_PER_IP = 2
 
 
