@@ -1,0 +1,12 @@
+.env
+.git
+.venv
+venv
+**/__pycache__
+*.db
+*.db-wal
+*.db-shm
+ml/datasets
+ml/runs
+node_modules
+frontend/web

@@ -1,0 +1,24 @@
+# Render Blueprint: https://dashboard.render.com -> New -> Blueprint -> pick this GitHub repo.
+# Secrets (sync: false) are typed into the Render dashboard, never committed.
+services:
+  - type: web
+    name: warmind
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: WARMIND_ENV
+        value: prod
+      - key: COC_FAKE
+        value: "1"
+      - key: WARMIND_AGENTS
+        value: llm
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: LANGFUSE_PUBLIC_KEY
+        sync: false
+      - key: LANGFUSE_SECRET_KEY
+        sync: false
+      - key: LANGFUSE_HOST
+        value: https://us.cloud.langfuse.com

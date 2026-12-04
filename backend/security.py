@@ -85,8 +85,9 @@ limiter = RateLimiter()
 
 
 def client_ip(conn) -> str:
-    # We deliberately ignore X-Forwarded-For: anyone can forge it to dodge the limit.
-    # If we ever deploy behind a reverse proxy, configure uvicorn --proxy-headers instead.
+    # We never read X-Forwarded-For here: anyone can forge it to dodge the limit. In deployment
+    # (Dockerfile) uvicorn --proxy-headers sets conn.client from the platform proxy, which is the
+    # only thing that can reach the container.
     return conn.client.host if conn.client else "unknown"
 
 

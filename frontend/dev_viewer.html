@@ -67,7 +67,7 @@ function draw() {
 function runBattle() {
   const log = document.getElementById('log'); log.replaceChildren();
   const replay = document.getElementById('replay').checked ? '?replay=1' : '';
-  const ws = new WebSocket(`ws://${location.host}/ws/battle/${encodeURIComponent(document.getElementById('base').value)}${replay}`);
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/battle/${encodeURIComponent(document.getElementById('base').value)}${replay}`);
   // Agent text is untrusted (LLM output, player names): build DOM nodes with textContent, never innerHTML.
   const el = (tag, text, cls) => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };
   ws.onmessage = m => {
