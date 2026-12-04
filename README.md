@@ -18,14 +18,20 @@ Three layers: **our trained model does the seeing** · **LLM agents do the reaso
 
 ## Setup (every laptop)
 
+**Use Python 3.12, 3.13 or 3.14, not 3.15** (some libraries don't support it yet).
+If you have several versions on Windows, `py -0` lists them; create the venv with `py -3.14 -m venv .venv`.
+
 ```bash
 git clone https://github.com/Koushik554/COC_VIT_HACKTHON.git && cd COC_VIT_HACKTHON
-python -m venv .venv
+py -3.14 -m venv .venv            # or: python -m venv .venv  (if python is 3.12-3.14)
 .venv\Scripts\activate            # Windows   (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
 copy .env.example .env            # then fill in your own keys
 uvicorn backend.main:app --reload --port 8000
 ```
+
+**Every new terminal: activate the venv first** (`.venv\Scripts\activate`; you'll see `(.venv)` in the prompt).
+Without it, `python` may be a different version that is missing packages.
 
 Open **http://localhost:8000/viewer**, pick a base, click **Run Battle Room**. You should see the heatmap and a troop path, then the agents reject Hog Riders and verify P.E.K.K.A.
 
