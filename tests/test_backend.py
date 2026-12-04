@@ -823,17 +823,19 @@ def test_prepare_dataset_maps_roboflow_names_to_our_classes():
     (src / "train/labels/a.txt").write_text(
         "0 0.5 0.5 0.1 0.1\n1 0.2 0.2 0.1 0.1\n3 0.3 0.3 0.1 0.1\n"    # inferno, xbow, decoration(dropped)
         "2 0.1 0.1 0.2\n9 0.5 0.5 0.1 0.1\nhack 1 2 3 4\n"                 # malformed, unknown id, junk
-        "4 0.1 0.2 0.3 0.4 0.5 0.6\n2 1.5 0.5 0.1 0.1\n")                  # polygon, out of range
+        "4 0.1 0.2 0.3 0.2 0.3 0.6\n2 1.5 0.5 0.1 0.1\n")                  # polygon -> box, out of range
     (src / "train/images/only_deco.png").write_bytes(png)
     (src / "train/labels/only_deco.txt").write_text("3 0.5 0.5 0.1 0.1\n")  # nothing of ours: skipped
     (src / "valid/images/b.png").write_bytes(png)
     (src / "valid/labels/b.txt").write_text("4 0.5 0.5 0.2 0.2\n2 0.4 0.4 0.1 0.1\n")
     out = Path(tempfile.mkdtemp(prefix="wm_")) / "ds"
     r = prepare([src], out, {})
-    assert r["images"] == {"train": 1, "val": 1} and r["bad_lines"] == 5
+    assert r["images"] == {"train": 1, "val": 1} and r["bad_lines"] == 4
     assert r["sources"][0]["dropped"] == ["Decoration"]
     lines = (out / "labels/train/s0_a.txt").read_text().split()
     assert lines[0] == str(CLASS_ID["inferno_tower"]) and lines[5] == str(CLASS_ID["x_bow"])
+    poly = (out / "labels/train/s0_a.txt").read_text().splitlines()[-1]  # triangle -> its bounding box
+    assert poly == f'{CLASS_ID["town_hall"]} 0.200000 0.400000 0.200000 0.400000', poly
     val = (out / "labels/val/s0_b.txt").read_text().splitlines()
     assert [int(x.split()[0]) for x in val] == [CLASS_ID["town_hall"], CLASS_ID["cannon"]]
     assert "names:\n  0: town_hall" in (out / "data.yaml").read_text()

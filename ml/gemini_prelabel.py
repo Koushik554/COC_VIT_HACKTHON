@@ -47,7 +47,7 @@ def to_yolo_lines(scan: _Scan) -> list[str]:
 
 def data_yaml() -> str:
     names = "\n".join(f"  {i}: {n}" for i, n in enumerate(CLASSES))
-    return f"path: .\ntrain: images\nval: images\nnames:\n{names}\n"
+    return f"train: images\nval: images\nnames:\n{names}\n"  # no path: -> relative to this yaml
 
 
 def main() -> int:

@@ -31,7 +31,7 @@ IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 SPLITS = {"train": "train", "valid": "val", "val": "val", "test": "val"}  # test folds into val
 
 ALIASES = {
-    "th": "town_hall", "townhall": "town_hall", "town_hall": "town_hall",
+    "th": "town_hall", "townhall": "town_hall", "towhall": "town_hall", "town_hall": "town_hall",
     "cc": "clan_castle", "clancastle": "clan_castle", "clan_castle": "clan_castle",
     "cannon": "cannon",
     "archertower": "archer_tower", "archer_tower": "archer_tower", "at": "archer_tower",
@@ -109,12 +109,16 @@ def convert_label(text: str, mapping: dict[int, int | None]) -> tuple[list[str],
             continue
         try:
             cid = int(parts[0])
-            nums = [float(v) for v in parts[1:5]]
+            coords = [float(v) for v in parts[1:]]
         except ValueError:
             bad += 1
             continue
-        if len(parts) != 5 or cid not in mapping or not all(0.0 <= v <= 1.0 for v in nums):
-            bad += 1  # polygons, out-of-range boxes, unknown ids
+        if len(coords) >= 6 and len(coords) % 2 == 0:  # polygon "cls x1 y1 x2 y2 ..." -> its bounding box
+            xs, ys = coords[0::2], coords[1::2]
+            coords = [(min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(xs) - min(xs), max(ys) - min(ys)]
+        nums = coords
+        if len(nums) != 4 or cid not in mapping or not all(0.0 <= v <= 1.0 for v in nums) or 0 in nums[2:]:
+            bad += 1  # out-of-range or empty boxes, unknown ids, junk
             continue
         ours = mapping[cid]
         if ours is None:
@@ -164,7 +168,8 @@ def prepare(sources: list[Path], out: Path, overrides: dict[str, str], val_frac:
             "mapped": {names[i]: CLASSES[c] for i, c in mapping.items() if c is not None},
             "dropped": [names[i] for i, c in mapping.items() if c is None]})
     yaml_names = "\n".join(f"  {i}: {n}" for i, n in enumerate(CLASSES))
-    (out / "data.yaml").write_text(f"path: .\ntrain: images/train\nval: images/val\nnames:\n{yaml_names}\n",
+    # no "path:" key: Ultralytics then resolves train/val relative to this yaml's folder
+    (out / "data.yaml").write_text(f"train: images/train\nval: images/val\nnames:\n{yaml_names}\n",
                                    encoding="utf-8")
     report["boxes"], report["images"] = dict(report["boxes"]), dict(report["images"])
     report["classes_without_boxes"] = [c for c in CLASSES if c not in report["boxes"]]
