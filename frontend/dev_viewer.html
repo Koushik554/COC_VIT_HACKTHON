@@ -21,6 +21,7 @@
   <button id="run">Run Battle Room</button>
   <label><input type="checkbox" id="showHeat" checked> heatmap</label>
   <label><input type="checkbox" id="showTrap"> trap map</label>
+  <label><input type="checkbox" id="replay"> replay last run</label>
 </p>
 <div class="row">
   <canvas id="c" width="704" height="704"></canvas>
@@ -32,7 +33,8 @@ let base = null, sim = null;
 
 async function loadBases() {
   const ids = await (await fetch('/api/bases')).json();
-  document.getElementById('base').innerHTML = ids.map(i => `<option>${i}</option>`).join('');
+  const sel = document.getElementById('base');
+  ids.forEach(i => sel.add(new Option(i, i)));  // never build HTML from server data
   await loadBase();
 }
 async function loadBase() {
@@ -63,12 +65,19 @@ function draw() {
   ctx.lineWidth = 1;
 }
 function runBattle() {
-  const log = document.getElementById('log'); log.innerHTML = '';
-  const ws = new WebSocket(`ws://${location.host}/ws/battle/${document.getElementById('base').value}`);
+  const log = document.getElementById('log'); log.replaceChildren();
+  const replay = document.getElementById('replay').checked ? '?replay=1' : '';
+  const ws = new WebSocket(`ws://${location.host}/ws/battle/${encodeURIComponent(document.getElementById('base').value)}${replay}`);
+  // Agent text is untrusted (LLM output, player names): build DOM nodes with textContent, never innerHTML.
+  const el = (tag, text, cls) => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };
   ws.onmessage = m => {
     const e = JSON.parse(m.data);
-    const ev = e.evidence.map(x => `${x.source}:${x.ref}`).join(', ');
-    log.insertAdjacentHTML('beforeend', `<div class="ev ${e.type}"><b>${e.agent}</b> · ${e.type}${e.round ? ' · round ' + e.round : ''}<br>${e.text}<small>evidence: ${ev || 'none'}</small></div>`);
+    const ev = (e.evidence || []).map(x => `${x.source}:${x.ref}`).join(', ');
+    const kind = ['reject', 'approve', 'propose'].includes(e.type) ? e.type : '';
+    const box = el('div', '', `ev ${kind}`);
+    box.append(el('b', e.agent), ` · ${e.type}${e.round ? ' · round ' + e.round : ''}`, el('br'),
+               e.text, el('small', `evidence: ${ev || 'none'}`));
+    log.append(box);
     log.scrollTop = log.scrollHeight;
   };
 }

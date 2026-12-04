@@ -1,0 +1,282 @@
+"""Backend tests: features work + attacks fail.
+
+Run from the repo root (venv active):   python -m tests.test_backend
+(works with pytest too, if installed:   pytest tests)
+Uses a temporary database and the fake CoC player; never touches data/warmind.db or the real API.
+"""
+from __future__ import annotations
+
+import os
+import tempfile
+import traceback
+from pathlib import Path
+
+_tmp = tempfile.mkdtemp(prefix="warmind_test_")
+os.environ.update(WARMIND_DB=str(Path(_tmp) / "test.db"), COC_FAKE="1", WARMIND_EVENT_DELAY="0",
+                  WARMIND_API_KEY="", WARMIND_ENV="dev")
+
+from fastapi.testclient import TestClient  # noqa: E402
+from starlette.websockets import WebSocketDisconnect  # noqa: E402
+
+from backend.main import app  # noqa: E402
+from backend.security import LIMITS, limiter  # noqa: E402
+
+client = TestClient(app)
+client.__enter__()  # runs startup (creates the test db)
+
+
+def fresh():
+    limiter.reset()
+
+
+def ws_events(path: str, headers=None) -> list[dict]:
+    events = []
+    with client.websocket_connect(path, headers=headers or {}) as ws:
+        try:
+            while True:
+                events.append(ws.receive_json())
+        except WebSocketDisconnect:
+            pass
+    return events
+
+
+def editor_base(base_id="my_base", **changes):
+    b = client.get("/api/bases/demo_01").json()
+    b["base_id"] = base_id
+    b.update(changes)
+    return b
+
+
+# ======================= features =======================
+def test_list_and_get_bases():
+    fresh()
+    assert {"demo_01", "demo_02", "demo_03"} <= set(client.get("/api/bases").json())
+    b = client.get("/api/bases/demo_01").json()
+    assert b["town_hall"] == 14 and len(b["buildings"]) > 30
+
+
+def test_simulate():
+    fresh()
+    r = client.post("/api/bases/demo_01/simulate", json={"troops": ["hog_rider"], "drop": [2, 22]})
+    assert r.status_code == 200, r.text
+    assert len(r.json()["heatmap"]) == 44 and r.json()["est_damage_taken"]["hog_rider"] > 0
+
+
+def test_battle_stream_saves_run_and_replays():
+    fresh()
+    events = ws_events("/ws/battle/demo_01")
+    assert [e["agent"] for e in events][:2] == ["scout", "tactician"]
+    assert events[-1]["agent"] == "chief" and all(e["evidence"] for e in events)
+    saved = client.get("/api/runs/demo_01/latest").json()
+    assert len(saved) == len(events)
+    replayed = ws_events("/ws/battle/demo_01?replay=1")
+    assert replayed[0]["text"].startswith("Replaying") and replayed[1:] == events
+
+
+def test_replay_without_saved_run_gives_clean_error():
+    fresh()
+    events = ws_events("/ws/battle/demo_03?replay=1")
+    assert len(events) == 1 and events[0]["type"] == "error"  # demo_03 is never run live in these tests
+
+
+def test_profile_refresh_edit_and_persist():
+    fresh()
+    r = client.post("/api/profile/2pp/refresh")  # lowercase, no '#': normalized to #2PP
+    assert r.status_code == 200, r.text
+    p = r.json()
+    assert p["tag"] == "#2PP" and p["town_hall"] == 14
+    assert p["troops"]["hog_rider"] == 10 and p["troops"]["pekka"] == 8
+    assert "raged_barbarian" not in p["troops"]  # builder base troops are excluded
+    r = client.patch("/api/profile/2PP", json={"heroes_upgrading": ["archer_queen"], "builders_free": 2,
+                                               "war_days": ["2026-12-10", "2026-12-11"]})
+    assert r.status_code == 200, r.text
+    # a new refresh from the API must keep the manual fields
+    p = client.post("/api/profile/2PP/refresh").json()
+    assert p["heroes_upgrading"] == ["archer_queen"] and p["war_days"] == ["2026-12-10", "2026-12-11"]
+    assert client.get("/api/profile/%232PP").json()["builders_free"] == 2
+
+
+def test_save_editor_base_recomputes_compartments():
+    fresh()
+    b = editor_base(compartments=[["fake"]], source="detector")
+    r = client.put("/api/bases/my_base", json=b)
+    assert r.status_code == 200, r.text
+    saved = client.get("/api/bases/my_base").json()
+    assert saved["source"] == "editor" and saved["compartments"] != [["fake"]]
+    assert "my_base" in client.get("/api/bases").json()
+
+
+# ======================= attacks =======================
+def test_attack_path_traversal_on_base_id():
+    fresh()
+    for evil in ["..%5C..%5Cbackend%5Cconfig", "..%2F..%2F.env", "%2e%2e", "demo_01.json",
+                 "..\\..\\.env", "DEMO_01", "a" * 41, "demo_01%00"]:
+        r = client.get(f"/api/bases/{evil}")
+        assert r.status_code in (404, 422), (evil, r.status_code)
+
+
+def test_attack_overwrite_demo_base():
+    fresh()
+    r = client.put("/api/bases/demo_01", json=editor_base("demo_01"))
+    assert r.status_code == 403
+
+
+def test_attack_body_url_mismatch():
+    fresh()
+    assert client.put("/api/bases/my_base", json=editor_base("other")).status_code == 422
+
+
+def test_attack_walls_off_grid_crash_engine():
+    fresh()
+    for wall in ([-1, 5], [100, 5], [5, 44]):
+        r = client.put("/api/bases/my_base", json=editor_base(walls=[wall]))
+        assert r.status_code == 422, (wall, r.text)
+
+
+def test_attack_bad_buildings():
+    fresh()
+    b = editor_base()
+    first = b["buildings"][0]
+    cases = {
+        "overlap": [first, {**first, "id": "copy_1"}],
+        "dup id": [first, {**b["buildings"][1], "id": first["id"]}],
+        "unknown type": [{**first, "type": "nuke"}],
+        "html id": [{**first, "id": "<img src=x onerror=alert(1)>"}],
+        "off grid": [{**first, "x": 43}],
+        "wrong size": [{**first, "size": 1}],
+    }
+    for name, buildings in cases.items():
+        r = client.put("/api/bases/my_base", json={**b, "buildings": buildings, "walls": []})
+        assert r.status_code == 422, (name, r.status_code)
+
+
+def test_attack_too_many_buildings_dos():
+    fresh()
+    first = editor_base()["buildings"][0]
+    many = [{**first, "id": f"b{i}", "x": i % 40, "y": (i // 40) % 40} for i in range(300)]
+    r = client.put("/api/bases/my_base", json=editor_base(buildings=many))
+    assert r.status_code in (413, 422)
+
+
+def test_attack_huge_body():
+    fresh()
+    r = client.put("/api/bases/my_base", content=b"x" * 1_100_000, headers={"Content-Type": "application/json"})
+    assert r.status_code == 413
+
+
+def test_attack_simulate_abuse():
+    fresh()
+    bad = [{"troops": ["hog_rider"] * 1000}, {"troops": ["nuke"]}, {"troops": []},
+           {"drop": [-5, 99]}, {"drop": [1, 2, 3]}, {"troops": "hog_rider"}]
+    for body in bad:
+        r = client.post("/api/bases/demo_01/simulate", json=body)
+        assert r.status_code == 422, (body, r.status_code)
+
+
+def test_attack_tag_injection():
+    fresh()
+    for evil in ["2PP' OR 1=1--", "<script>alert(1)</script>", "../../etc", "2PP;DROP TABLE profiles",
+                 "A" * 50, "%232PP%00"]:
+        r = client.post(f"/api/profile/{evil}/refresh")
+        assert r.status_code in (404, 422), (evil, r.status_code)
+
+
+def test_attack_profile_mass_assignment():
+    fresh()
+    client.post("/api/profile/2PP/refresh")
+    for body in [{"town_hall": 99}, {"troops": {"hog_rider": 999}}, {"tag": "#VICTIM"},
+                 {"heroes_upgrading": ["<b>x</b>"]}, {"builders_free": 99},
+                 {"war_days": ["2026-01-01"] * 40}, {"war_days": ["not a date"]}]:
+        r = client.patch("/api/profile/2PP", json=body)
+        assert r.status_code == 422, (body, r.status_code)
+    assert client.get("/api/profile/2PP").json()["town_hall"] == 14
+
+
+def test_attack_cross_site_websocket_hijack():
+    fresh()
+    try:
+        ws_events("/ws/battle/demo_01", headers={"origin": "https://evil.example"})
+        raise AssertionError("cross-site websocket was accepted")
+    except WebSocketDisconnect as e:
+        assert e.code == 1008
+    # our own frontend origin is allowed
+    assert ws_events("/ws/battle/demo_01", headers={"origin": "http://localhost:3000"})
+
+
+def test_attack_rate_limit_simulate():
+    fresh()
+    codes = [client.post("/api/bases/demo_01/simulate", json={}).status_code
+             for _ in range(LIMITS["simulate"] + 1)]
+    assert codes[:-1] == [200] * LIMITS["simulate"] and codes[-1] == 429
+
+
+def test_attack_websocket_flood():
+    fresh()
+    codes = []
+    for _ in range(LIMITS["battle"] + 1):
+        try:
+            ws_events("/ws/battle/demo_02")
+            codes.append("ok")
+        except WebSocketDisconnect as e:
+            codes.append(e.code)
+    assert codes[-1] == 1013 and codes.count("ok") == LIMITS["battle"]
+
+
+def test_attack_api_key_required_when_configured():
+    fresh()
+    from backend.config import settings
+    settings.api_key = "s3cret"
+    try:
+        assert client.put("/api/bases/my_base", json=editor_base()).status_code == 401
+        assert client.put("/api/bases/my_base", json=editor_base(),
+                          headers={"X-API-Key": "wrong"}).status_code == 401
+        assert client.put("/api/bases/my_base", json=editor_base(),
+                          headers={"X-API-Key": "s3cret"}).status_code == 200
+        assert client.get("/api/bases/demo_01").status_code == 200  # reads stay open
+    finally:
+        settings.api_key = ""
+
+
+def test_errors_leak_nothing_and_headers_set():
+    fresh()
+    r = client.post("/api/bases/demo_01/simulate", json={"troops": ["<script>x</script>"]})
+    assert "<script>" not in r.text  # validation errors don't echo the input back
+    r = client.get("/api/bases/demo_01")
+    assert r.headers["x-content-type-options"] == "nosniff" and r.headers["x-frame-options"] == "DENY"
+    assert "content-security-policy" in r.headers
+
+
+def test_untrusted_coc_data_is_contained():
+    from backend.coc_client import to_profile
+    from fastapi import HTTPException
+    p = to_profile({"townHallLevel": 14, "name": "<script>" + "x" * 500,
+                    "troops": [{"name": "Hog Rider'; DROP TABLE--", "level": 10 ** 9, "village": "home"}]},
+                   "#2PP", None)
+    assert len(p.name) <= 30 and list(p.troops) == ["hog_rider_drop_table"] and p.troops["hog_rider_drop_table"] == 100
+    # entries without village=home are skipped (safe), not an error
+    assert to_profile({"townHallLevel": 14, "troops": [{"x": 1}]}, "#2PP", None).troops == {}
+    for bad in [{}, {"townHallLevel": 99}, {"townHallLevel": "abc"}, {"townHallLevel": 14, "troops": ["abc"]},
+                {"townHallLevel": 14, "troops": "abc"}, {"townHallLevel": 14, "troops": [{"village": "home"}]},
+                {"townHallLevel": 14, "heroes": [None]}]:
+        try:
+            to_profile(bad, "#2PP", None)
+            raise AssertionError(f"accepted {bad}")
+        except HTTPException as e:
+            assert e.status_code == 502
+
+
+if __name__ == "__main__":
+    tests = [(n, f) for n, f in sorted(globals().items(), key=lambda kv: kv[1].__code__.co_firstlineno
+                                       if callable(kv[1]) and hasattr(kv[1], "__code__") else 0)
+             if n.startswith("test_") and callable(f)]
+    failed = 0
+    for name, fn in tests:
+        try:
+            fn()
+            print(f"PASS  {name}")
+        except Exception:
+            failed += 1
+            print(f"FAIL  {name}")
+            traceback.print_exc()
+    print(f"\n{len(tests) - failed}/{len(tests)} passed")
+    raise SystemExit(1 if failed else 0)

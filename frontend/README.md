@@ -16,9 +16,17 @@ npm run dev   # http://localhost:3000 (backend CORS already allows it)
 | `GET /api/bases` | `["demo_01", ...]` |
 | `GET /api/bases/{id}` | `BaseLayout` |
 | `POST /api/bases/{id}/simulate` body `{"troops":["hog_rider"],"drop":[2,22]}` | `SimResult` |
-| `WS /ws/battle/{id}` | stream of `AgentEvent` JSON, one per message |
+| `PUT /api/bases/{id}` body `BaseLayout` | saves an editor base (`demo_*` ids are read-only) |
+| `WS /ws/battle/{id}` | stream of `AgentEvent` JSON, one per message; `?replay=1` replays the last saved run |
+| `GET /api/runs/{id}/latest` | the last saved agent run |
+| `POST /api/profile/{tag}/refresh` | pulls the player from the CoC API → `PlayerProfile` (tag without `#`, e.g. `2PP`) |
+| `GET /api/profile/{tag}` | saved `PlayerProfile` |
+| `PATCH /api/profile/{tag}` body `{heroes_upgrading, builders_free, lab_busy_until, war_days}` | the manual edit form |
 
-Shapes: `shared/schemas.py`. Grids are `[y][x]`, 44×44.
+Shapes: `shared/schemas.py`. Grids are `[y][x]`, 44×44. Full interactive docs: http://localhost:8000/docs
+
+**Security rule for the UI:** agent text, player names and base data are untrusted.
+React escapes text by default; **never use `dangerouslySetInnerHTML`** on them.
 
 ## Pages (priority order)
 1. **Battle Room**: base on canvas + heatmap/trap/CC toggles + troop paths + live agent chat with evidence chips and a ✓ Verified badge.

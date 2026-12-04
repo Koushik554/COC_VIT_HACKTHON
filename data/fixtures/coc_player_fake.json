@@ -1,0 +1,23 @@
+{
+  "_note": "FAKE player in the shape of GET /v1/players/{tag}. Used when COC_FAKE=1 (tests, demo without a key).",
+  "tag": "#2PP",
+  "name": "Demo Player",
+  "townHallLevel": 14,
+  "troops": [
+    {"name": "Barbarian", "level": 10, "maxLevel": 12, "village": "home"},
+    {"name": "Archer", "level": 10, "maxLevel": 12, "village": "home"},
+    {"name": "Giant", "level": 10, "maxLevel": 12, "village": "home"},
+    {"name": "Wall Breaker", "level": 10, "maxLevel": 12, "village": "home"},
+    {"name": "Balloon", "level": 9, "maxLevel": 11, "village": "home"},
+    {"name": "Dragon", "level": 8, "maxLevel": 11, "village": "home"},
+    {"name": "P.E.K.K.A", "level": 8, "maxLevel": 11, "village": "home"},
+    {"name": "Hog Rider", "level": 10, "maxLevel": 13, "village": "home"},
+    {"name": "Raged Barbarian", "level": 18, "maxLevel": 20, "village": "builderBase"}
+  ],
+  "heroes": [
+    {"name": "Barbarian King", "level": 75, "maxLevel": 95, "village": "home"},
+    {"name": "Archer Queen", "level": 75, "maxLevel": 95, "village": "home"},
+    {"name": "Grand Warden", "level": 45, "maxLevel": 70, "village": "home"},
+    {"name": "Royal Champion", "level": 20, "maxLevel": 45, "village": "home"}
+  ]
+}

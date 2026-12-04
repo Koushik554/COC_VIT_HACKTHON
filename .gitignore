@@ -6,6 +6,8 @@ venv/
 node_modules/
 .next/
 *.db
+*.db-wal
+*.db-shm
 ml/datasets/
 ml/runs/
 *.pt

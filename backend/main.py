@@ -1,35 +1,71 @@
 """FastAPI backend. Owner: M5.
 
-Run from the repo root:  uvicorn backend.main:app --reload --port 8000
-Then open http://localhost:8000/viewer  (dev viewer, safety net until the Next.js UI is ready)
+Run from the repo root (venv active):  uvicorn backend.main:app --reload --port 8000
+Dev viewer: http://localhost:8000/viewer · API docs (dev only): http://localhost:8000/docs
 """
 from __future__ import annotations
 
-import asyncio
-from pathlib import Path
+import logging
+from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from fastapi.responses import FileResponse, JSONResponse
 
-from agents.battle_flow import run_battle
-from engine.simulator import simulate
-from shared.schemas import BaseLayout, SimResult
+from backend import db
+from backend.config import ROOT, settings
+from backend.routes import bases, battle, profile
+from backend.security import SECURITY_HEADERS
 
-ROOT = Path(__file__).resolve().parents[1]
-BASES_DIR = ROOT / "data" / "demo_bases"
-
-app = FastAPI(title="WarMind API")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"],
-                   allow_methods=["*"], allow_headers=["*"])
+log = logging.getLogger("warmind")
+JSON_BODY_LIMIT = 1_000_000  # 1 MB is far more than any real BaseLayout
+UPLOAD_BODY_LIMIT = 8_000_000  # screenshots (upload routes start with /api/upload)
 
 
-def load_base(base_id: str) -> BaseLayout:
-    f = BASES_DIR / f"{base_id}.json"
-    if not f.is_file():
-        raise HTTPException(404, f"base {base_id} not found")
-    return BaseLayout.model_validate_json(f.read_text())
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    db.init()
+    if settings.coc_fake:
+        log.warning("COC_FAKE=1: player profiles come from data/fixtures, not the real API")
+    yield
+
+
+dev = settings.env == "dev"
+app = FastAPI(title="WarMind API", lifespan=lifespan,
+              docs_url="/docs" if dev else None, redoc_url=None, openapi_url="/openapi.json" if dev else None)
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
+                   allow_methods=["GET", "POST", "PUT", "PATCH"], allow_headers=["Content-Type", "X-API-Key"])
+
+
+@app.middleware("http")
+async def guard(request: Request, call_next):
+    """Reject oversized bodies before they are read, and add security headers to every response."""
+    if request.method in ("POST", "PUT", "PATCH"):
+        limit = UPLOAD_BODY_LIMIT if request.url.path.startswith("/api/upload") else JSON_BODY_LIMIT
+        length = request.headers.get("content-length")
+        if length is None:
+            if request.headers.get("transfer-encoding"):  # chunked body of unknown size
+                return JSONResponse({"detail": "Content-Length required"}, status_code=411)
+        elif not length.isdigit() or int(length) > limit:
+            return JSONResponse({"detail": "request body too large"}, status_code=413)
+    response = await call_next(request)
+    response.headers.update(SECURITY_HEADERS)
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    # Don't echo the submitted input back (it can be huge or contain script); just say what's wrong.
+    errors = [{"loc": e.get("loc"), "msg": e.get("msg")} for e in exc.errors()[:20]]
+    return JSONResponse({"detail": errors}, status_code=422)
+
+
+@app.exception_handler(Exception)
+async def unhandled(request: Request, exc: Exception):
+    # Full stack trace goes to the server log only; the client never sees internals.
+    log.exception("unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse({"detail": "internal server error"}, status_code=500)
 
 
 @app.get("/health")
@@ -37,42 +73,12 @@ def health():
     return {"ok": True}
 
 
-@app.get("/api/bases")
-def list_bases() -> list[str]:
-    return sorted(p.stem for p in BASES_DIR.glob("*.json"))
-
-
-@app.get("/api/bases/{base_id}")
-def get_base(base_id: str) -> BaseLayout:
-    return load_base(base_id)
-
-
-class SimRequest(BaseModel):
-    troops: list[str] = ["hog_rider"]
-    drop: tuple[int, int] = (2, 22)
-
-
-@app.post("/api/bases/{base_id}/simulate")
-def run_sim(base_id: str, req: SimRequest) -> SimResult:
-    return simulate(load_base(base_id), req.troops, req.drop)
-
-
-@app.websocket("/ws/battle/{base_id}")
-async def battle_ws(ws: WebSocket, base_id: str):
-    """Streams AgentEvent JSON, one per message. The UI shows them live."""
-    await ws.accept()
-    try:
-        layout = load_base(base_id)
-        for event in run_battle(layout):
-            await ws.send_text(event.model_dump_json())
-            await asyncio.sleep(0.8)  # pacing for the demo; remove when real LLM latency exists
-    except WebSocketDisconnect:
-        return
-    except HTTPException as e:
-        await ws.send_text(f'{{"agent":"system","type":"error","text":"{e.detail}","evidence":[]}}')
-    await ws.close()
-
-
-@app.get("/viewer")
+@app.get("/viewer", include_in_schema=False)
 def viewer():
     return FileResponse(ROOT / "frontend" / "dev_viewer.html")
+
+
+app.include_router(bases.router)
+app.include_router(profile.router)
+app.include_router(battle.router)
+

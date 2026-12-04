@@ -26,7 +26,9 @@ if not key:
     print("GEMINI   MISSING  - put GEMINI_API_KEY in .env (aistudio.google.com -> Get API key)")
     ok = False
 else:
-    r = httpx.get("https://generativelanguage.googleapis.com/v1beta/models", params={"key": key}, timeout=15)
+    # key goes in a header, not the URL: URLs end up in proxy and server logs
+    r = httpx.get("https://generativelanguage.googleapis.com/v1beta/models",
+                  headers={"x-goog-api-key": key}, timeout=15)
     print(f"GEMINI   {'OK' if r.status_code == 200 else 'FAILED'}  (HTTP {r.status_code})")
     ok &= r.status_code == 200
 
