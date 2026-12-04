@@ -93,3 +93,9 @@ def latest_run(base_id: str) -> list[dict] | None:
         row = c.execute("SELECT events FROM runs WHERE base_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
                         (base_id,)).fetchone()
     return json.loads(row[0]) if row else None
+
+
+def recent_runs(limit: int = 200) -> list[list[dict]]:
+    with connect() as c:
+        rows = c.execute("SELECT events FROM runs ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+    return [json.loads(r[0]) for r in rows]

@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 
 from agents.battle_flow import run_battle
-from backend import db
+from backend import db, metrics
 from backend.config import settings
+from backend.tracing import observe, update
 from backend.routes.bases import load_base
 from backend.security import LIMITS, client_ip, limiter, origin_allowed
 from shared.schemas import AgentEvent
@@ -71,22 +73,12 @@ async def battle_ws(ws: WebSocket, base_id: str, replay: bool = False):
         layout_json = layout.model_dump_json()
         gen = run_battle(layout)
         saved: list[dict] = []
-        while len(saved) < MAX_EVENTS:
-            try:
-                event = await asyncio.wait_for(asyncio.to_thread(next, gen, None), STEP_TIMEOUT)
-            except asyncio.TimeoutError:
-                await ws.send_text(_error("an agent took too long; try replay mode"))
-                return
-            except Exception:
-                log.exception("agent run failed for base %s", base_id)
-                await ws.send_text(_error("the agents hit an internal error; try replay mode"))
-                return
-            if event is None:
-                break
-            saved.append(event.model_dump(mode="json"))
-            await ws.send_text(event.model_dump_json())
-            await asyncio.sleep(settings.event_delay)
-        db.save_run(base_id, db.layout_hash(layout_json), saved)
+        with observe("battle_run", as_type="agent", input={"base_id": base_id, "town_hall": layout.town_hall}) as obs:
+            thinking = await _stream(ws, gen, saved, base_id)
+            update(obs, output=saved)
+        if saved and saved[-1]["agent"] == "chief":  # only complete runs are kept for replay
+            metrics.record("battle_agents_thinking", thinking)
+            db.save_run(base_id, db.layout_hash(layout_json), saved)
     except WebSocketDisconnect:
         pass
     finally:
@@ -95,3 +87,27 @@ async def battle_ws(ws: WebSocket, base_id: str, replay: bool = False):
             await ws.close()
         except RuntimeError:
             pass  # already closed
+
+
+async def _stream(ws: WebSocket, gen, saved: list[dict], base_id: str) -> float:
+    """Pull agent events one at a time (each may be a slow LLM call) and send them as they come.
+    Returns the agents' thinking time in seconds (display pacing excluded)."""
+    thinking = 0.0
+    while len(saved) < MAX_EVENTS:
+        t0 = time.monotonic()
+        try:
+            event = await asyncio.wait_for(asyncio.to_thread(next, gen, None), STEP_TIMEOUT)
+        except asyncio.TimeoutError:
+            await ws.send_text(_error("an agent took too long; try replay mode"))
+            return thinking
+        except Exception:
+            log.exception("agent run failed for base %s", base_id)
+            await ws.send_text(_error("the agents hit an internal error; try replay mode"))
+            return thinking
+        thinking += time.monotonic() - t0
+        if event is None:
+            break
+        saved.append(event.model_dump(mode="json"))
+        await ws.send_text(event.model_dump_json())
+        await asyncio.sleep(settings.event_delay)
+    return thinking

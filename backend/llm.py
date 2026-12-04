@@ -20,6 +20,7 @@ from typing import TypeVar
 from pydantic import BaseModel, ValidationError
 
 import backend.config  # noqa: F401  (loads .env)
+from backend.tracing import observe, update
 
 log = logging.getLogger("warmind.llm")
 T = TypeVar("T", bound=BaseModel)
@@ -95,7 +96,10 @@ def generate_json(task: str, schema: type[T], *, parts: list | None = None,
     for i, model in enumerate(attempts):
         t0 = time.monotonic()
         try:
-            reply = client.models.generate_content(model=model, contents=contents, config=config)
+            with observe(f"gemini:{purpose}", as_type="generation", model=model, input=task[:2000],
+                         metadata={"attempt": i + 1, "images": len(images or [])}) as obs:
+                reply = client.models.generate_content(model=model, contents=contents, config=config)
+                update(obs, output=(reply.text or "")[:4000])
             result = schema.model_validate_json(reply.text or "")
             stats.add(purpose=purpose, model=model, ok=True, seconds=round(time.monotonic() - t0, 2))
             log.info("gemini %s ok in %.1fs (%s)", model, time.monotonic() - t0, purpose)

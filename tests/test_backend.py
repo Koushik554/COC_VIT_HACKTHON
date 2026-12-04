@@ -14,7 +14,8 @@ from pathlib import Path
 _tmp = tempfile.mkdtemp(prefix="warmind_test_")
 os.environ.update(WARMIND_DB=str(Path(_tmp) / "test.db"), COC_FAKE="1", WARMIND_EVENT_DELAY="0",
                   WARMIND_API_KEY="", WARMIND_ENV="dev",
-                  GEMINI_API_KEY="")  # tests never call the real Gemini (no quota, no network)
+                  GEMINI_API_KEY="",  # tests never call the real Gemini (no quota, no network)
+                  LANGFUSE_PUBLIC_KEY="", LANGFUSE_SECRET_KEY="")  # ...nor send traces anywhere
 
 from fastapi.testclient import TestClient  # noqa: E402
 from starlette.websockets import WebSocketDisconnect  # noqa: E402
@@ -507,6 +508,79 @@ def test_real_enemy_base_story_reject_then_balloons():
     assert ("critic", "reject") in kinds and kinds[-1] == ("chief", "approve")
     assert "Mass Balloons" in events[-1]["text"] and "Verified" in events[-1]["text"]
     assert not any("hog" in e["text"].lower() for e in events)  # no Hog Riders at TH5
+
+
+# ======================= evaluation, YOLO hookup, pre-labelling, tracing =======================
+def test_eval_endpoint_reports_measured_numbers():
+    fresh()
+    ws_events("/ws/battle/demo_04")  # make sure at least one complete run exists
+    client.post("/api/bases/demo_01/simulate", json={})
+    ev = client.get("/api/eval").json()
+    assert ev["evidence"]["claims"] > 0 and ev["evidence"]["percent"] == 100.0
+    assert "simulator" in ev["evidence"]["by_source"]
+    assert "POST /api/bases/{base_id}/simulate" in ev["latency"]  # route template, not raw URL
+    assert ev["latency"]["battle_agents_thinking"]["count"] >= 1
+    assert "status" in ev["detector"]  # no ml/metrics.json yet: says so instead of inventing a number
+    assert all(v == 100.0 for v in ev["grid_mapper"]["exact_tile_percent"].values())
+
+
+def test_scan_uses_yolo_when_model_present():
+    fresh()
+    import cv2
+    import numpy as np
+    from perception import yolo_detector
+    from perception.grid_mapper import synthetic_boxes
+    from shared.schemas import BaseLayout
+    src = BaseLayout.model_validate(client.get("/api/bases/demo_04").json())
+    png = cv2.imencode(".png", np.full((700, 1000, 3), (40, 160, 70), np.uint8))[1].tobytes()
+    orig = (yolo_detector.available, yolo_detector.detect)
+    yolo_detector.available = lambda: True
+    yolo_detector.detect = lambda img: synthetic_boxes(src, tw=14, ox=500, oy=20)
+    try:
+        r = client.post("/api/upload/base", files={"file": ("b.png", png, "image/png")})
+        assert r.status_code == 422 and "town_hall" in r.text  # YOLO can't read the TH level
+        r = client.post("/api/upload/base?town_hall=5", files={"file": ("b.png", png, "image/png")})
+        assert r.status_code == 200, r.text
+        assert r.json()["detector"] == "yolo" and len(r.json()["layout"]["buildings"]) == len(src.buildings)
+    finally:
+        yolo_detector.available, yolo_detector.detect = orig
+
+
+def test_prelabel_lines_are_valid_yolo():
+    from ml.gemini_prelabel import data_yaml, to_yolo_lines
+    from backend.routes.upload import _Scan
+    from perception.classes import CLASS_ID, CLASSES
+    scan = _Scan.model_validate({"buildings": [
+        {"type": "cannon", "box_2d": [100, 200, 300, 400]},
+        {"type": "nuke", "box_2d": [0, 0, 10, 10]},          # unknown class -> dropped
+        {"type": "mortar", "box_2d": [-50, 990, 2000, 1500]},  # clamped into the image
+        {"type": "mortar", "box_2d": [5, 5, 5, 5]},            # empty box -> dropped
+    ]})
+    lines = to_yolo_lines(scan)
+    assert len(lines) == 2 and lines[0] == f"{CLASS_ID['cannon']} 0.300000 0.200000 0.200000 0.200000"
+    for line in lines:
+        vals = [float(v) for v in line.split()[1:]]
+        assert all(0 <= v <= 1 for v in vals)
+    assert f"  {len(CLASSES) - 1}: {CLASSES[-1]}" in data_yaml()
+
+
+def test_classes_cover_every_building_type():
+    from perception.classes import CLASSES
+    from perception.grid_mapper import SIZES
+    assert set(CLASSES) == set(SIZES) and len(CLASSES) == len(set(CLASSES))
+
+
+def test_tracing_off_is_harmless_and_never_swallows_errors():
+    from backend import tracing
+    assert not tracing.enabled()
+    with tracing.observe("x") as obs:
+        assert obs is None
+    try:
+        with tracing.observe("x"):
+            raise KeyError("boom")
+        raise AssertionError("exception was swallowed")
+    except KeyError:
+        pass
 
 
 if __name__ == "__main__":

@@ -1,13 +1,15 @@
 """Village Room: saved profile -> Economy agent -> CP-SAT solver -> Chief Reviewer -> timeline."""
 from __future__ import annotations
 
+import time
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from agents.village_flow import plan_village
-from backend import db
+from backend import db, metrics
+from backend.tracing import observe, update
 from backend.security import normalize_tag, rate_limit
 from shared.schemas import PlayerProfile
 
@@ -37,4 +39,9 @@ def plan(tag: str, req: PlanRequest | None = None) -> dict:
     if not raw:
         raise HTTPException(404, "no saved profile; call POST /api/profile/{tag}/refresh first")
     start = (req.start if req and req.start else datetime.now(timezone.utc))
-    return plan_village(PlayerProfile.model_validate_json(raw), start)
+    t0 = time.monotonic()
+    with observe("village_plan", as_type="agent", input={"tag": tag}) as obs:
+        result = plan_village(PlayerProfile.model_validate_json(raw), start)
+        update(obs, output={"events": result["events"], "verified": result["verified"]})
+    metrics.record("village_plan", time.monotonic() - t0)
+    return result

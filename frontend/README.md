@@ -22,6 +22,9 @@ npm run dev   # http://localhost:3000 (backend CORS already allows it)
 | `POST /api/profile/{tag}/refresh` | pulls the player from the CoC API → `PlayerProfile` (tag without `#`, e.g. `2PP`) |
 | `GET /api/profile/{tag}` | saved `PlayerProfile` |
 | `PATCH /api/profile/{tag}` body `{heroes_upgrading, builders_free, lab_busy_until, war_days}` | the manual edit form |
+| `POST /api/upload/base?town_hall=N` (multipart `file`) | scans an enemy screenshot → `{base_id, detector: "yolo"\|"gemini", layout, warnings, detected}`; show the warnings, then open the base in the editor |
+| `POST /api/upload/builder` (multipart `file`) | builder-menu screenshot → `suggested_edit` to pre-fill the profile edit form |
+| `GET /api/eval` | evaluation page data: `evidence.percent`, `gemini` latency per purpose, `latency` per endpoint, `detector` (mAP or a `status`), `grid_mapper` |
 | `POST /api/village/{tag}/plan` (optional body `{"start": ISO time}`) | Village Room: `schedule` (hours from `start`, `lane` = builder number, `moved_for_war`), `unscheduled`, `war_windows`, `verified`, `events` |
 
 Shapes: `shared/schemas.py`. Grids are `[y][x]`, 44×44. Full interactive docs: http://localhost:8000/docs

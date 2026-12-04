@@ -229,3 +229,31 @@ def to_layout(dets: list[Detection], town_hall: int, base_id: str, image_bgr=Non
                         buildings=buildings, walls=sorted(walls))
     layout.compartments = compute_compartments(layout)
     return layout, warnings
+
+
+# ---------------- self-check for the evaluation page ----------------
+def synthetic_boxes(layout: BaseLayout, tw: float = 20.0, ox: float = 500.0, oy: float = 40.0,
+                    art: float = 1.2) -> list[Detection]:
+    """Render a known layout through the isometric camera model into detector-style boxes
+    (art = how tall building graphics rise above their footprint, in footprint heights)."""
+    th = tw * ISO_RATIO
+    dets = []
+    for b in layout.buildings:
+        s = b.size
+        gx, gy = b.x + s / 2, b.y + s / 2
+        cx, cy = ox + (gx - gy) * tw / 2, oy + (gx + gy) * th / 2
+        bottom = cy + s * th / 2
+        dets.append(Detection(type=b.type, box=(cx - s * tw / 2, bottom - s * th - art * s * th, cx + s * tw / 2, bottom)))
+    return dets
+
+
+def placement_accuracy(layout: BaseLayout) -> float:
+    """Share of buildings the mapper puts on exactly the right tile (relative to the Town Hall)
+    when fed perfect boxes. Measures the mapping math alone, not a detector."""
+    out, _ = to_layout(synthetic_boxes(layout), layout.town_hall, "selfcheck")
+
+    def rel(lay):
+        th = next((b for b in lay.buildings if b.type == "town_hall"), lay.buildings[0])
+        return sorted((b.type, b.x - th.x, b.y - th.y) for b in lay.buildings)
+    a, b = rel(layout), rel(out)
+    return sum(x == y for x, y in zip(a, b)) / max(1, len(a))

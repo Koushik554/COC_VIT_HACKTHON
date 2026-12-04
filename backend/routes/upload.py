@@ -27,6 +27,7 @@ from backend.routes.profile import HEROES
 from backend.security import rate_limit, require_write_key
 from backend.validation import layout_errors
 from engine.simulator import STATS
+from perception import yolo_detector
 from perception.grid_mapper import SIZES, Detection, to_layout
 
 router = APIRouter(prefix="/api/upload", tags=["upload"])
@@ -145,6 +146,11 @@ def scan_to_layout(scan: _Scan, image_bgr, town_hall: int | None, base_id: str):
         dets.append(Detection(type=b.type, box=(x0 * w / 1000, y0 * h / 1000, x1 * w / 1000, y1 * h / 1000),
                               conf=0.6))  # Gemini gives no confidence; 0.6 marks "unverified, check in editor"
     th = town_hall or (scan.town_hall if scan.town_hall and 1 <= scan.town_hall <= 17 else None)
+    return finish_layout(dets, image_bgr, th, base_id)
+
+
+def finish_layout(dets: list, image_bgr, th: int | None, base_id: str):
+    """Shared by both detectors (YOLO and Gemini): grid mapping, count sanity check, validation."""
     if th is None:
         raise HTTPException(422, "could not tell the Town Hall level; pass ?town_hall=N")
     try:
@@ -171,16 +177,24 @@ async def scan_base(file: UploadFile = File(...),
     png = safe_image(await file.read(MAX_BYTES + 1))
     image_bgr = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
     base_id = "scan_" + hashlib.sha256(png).hexdigest()[:10]
-    try:
-        scan = await asyncio.to_thread(generate_json, _scan_task(), _Scan, images=[(png, "image/png")],
-                                       purpose="base_scan")
-    except LLMUnavailable:
-        raise HTTPException(503, "base scanning is unavailable right now; use a demo base or the editor") from None
-    layout, warnings = scan_to_layout(scan, image_bgr, town_hall, base_id)
+    if yolo_detector.available():  # our trained model (M1); Gemini is only the fallback
+        dets = await asyncio.to_thread(yolo_detector.detect, image_bgr)
+        if town_hall is None:
+            raise HTTPException(422, "pass ?town_hall=N (our detector finds buildings, not the Town Hall level)")
+        layout, warnings = finish_layout(dets, image_bgr, town_hall, base_id)
+        detector, note = "yolo", "Detected by our trained YOLO model. Check positions in the base editor."
+    else:
+        try:
+            scan = await asyncio.to_thread(generate_json, _scan_task(), _Scan, images=[(png, "image/png")],
+                                           purpose="base_scan")
+        except LLMUnavailable:
+            raise HTTPException(503, "base scanning is unavailable right now; use a demo base or the editor") from None
+        layout, warnings = scan_to_layout(scan, image_bgr, town_hall, base_id)
+        detector = "gemini"
+        note = "Detected by Gemini vision (stand-in until our YOLO model is trained). Check positions in the base editor."
     db.save_base(base_id, layout.model_dump_json())
-    return {"base_id": base_id, "layout": layout.model_dump(mode="json"), "warnings": warnings[:30],
-            "detected": dict(Counter(b.type for b in layout.buildings)),
-            "note": "Detected by Gemini vision (stand-in for our YOLO model). Check positions in the base editor."}
+    return {"base_id": base_id, "detector": detector, "layout": layout.model_dump(mode="json"),
+            "warnings": warnings[:30], "detected": dict(Counter(b.type for b in layout.buildings)), "note": note}
 
 
 @router.post("/builder", dependencies=[Depends(require_write_key), Depends(rate_limit("vision"))])

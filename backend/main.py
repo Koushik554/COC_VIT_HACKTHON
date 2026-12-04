@@ -6,6 +6,7 @@ Dev viewer: http://localhost:8000/viewer · API docs (dev only): http://localhos
 from __future__ import annotations
 
 import logging
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -13,9 +14,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
-from backend import db
+from backend import db, metrics, tracing
 from backend.config import ROOT, settings
-from backend.routes import bases, battle, profile, upload, village
+from backend.routes import bases, battle, evaluation, profile, upload, village
 from backend.security import SECURITY_HEADERS
 
 log = logging.getLogger("warmind")
@@ -29,6 +30,7 @@ async def lifespan(app: FastAPI):
     if settings.coc_fake:
         log.warning("COC_FAKE=1: player profiles come from data/fixtures, not the real API")
     yield
+    tracing.flush()  # send any buffered Langfuse traces before shutdown
 
 
 dev = settings.env == "dev"
@@ -49,7 +51,11 @@ async def guard(request: Request, call_next):
                 return JSONResponse({"detail": "Content-Length required"}, status_code=411)
         elif not length.isdigit() or int(length) > limit:
             return JSONResponse({"detail": "request body too large"}, status_code=413)
+    started = time.monotonic()
     response = await call_next(request)
+    route = request.scope.get("route")
+    if route is not None and request.url.path.startswith("/api/"):  # time real endpoints (route template, not raw URL)
+        metrics.record(f"{request.method} {route.path}", time.monotonic() - started)
     response.headers.update(SECURITY_HEADERS)
     return response
 
@@ -83,4 +89,5 @@ app.include_router(profile.router)
 app.include_router(battle.router)
 app.include_router(village.router)
 app.include_router(upload.router)
+app.include_router(evaluation.router)
 
