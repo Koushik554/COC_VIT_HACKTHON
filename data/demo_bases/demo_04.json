@@ -1,0 +1,938 @@
+{
+ "base_id": "demo_04",
+ "town_hall": 5,
+ "source": "demo",
+ "buildings": [
+  {
+   "id": "town_hall_1",
+   "type": "town_hall",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 15,
+   "y": 15,
+   "size": 4,
+   "conf": 0.6
+  },
+  {
+   "id": "army_camp_1",
+   "type": "army_camp",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 5,
+   "y": 5,
+   "size": 4,
+   "conf": 0.6
+  },
+  {
+   "id": "army_camp_2",
+   "type": "army_camp",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 6,
+   "y": 29,
+   "size": 4,
+   "conf": 0.6
+  },
+  {
+   "id": "army_camp_3",
+   "type": "army_camp",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 29,
+   "y": 6,
+   "size": 4,
+   "conf": 0.6
+  },
+  {
+   "id": "clan_castle_1",
+   "type": "clan_castle",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 18,
+   "y": 22,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "wizard_tower_1",
+   "type": "wizard_tower",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 23,
+   "y": 28,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "archer_tower_1",
+   "type": "archer_tower",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 11,
+   "y": 22,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "archer_tower_2",
+   "type": "archer_tower",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 22,
+   "y": 11,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "archer_tower_3",
+   "type": "archer_tower",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 28,
+   "y": 28,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "cannon_1",
+   "type": "cannon",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 16,
+   "y": 29,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "mortar_1",
+   "type": "mortar",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 22,
+   "y": 17,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "cannon_3",
+   "type": "cannon",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 29,
+   "y": 15,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "cannon_4",
+   "type": "cannon",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 27,
+   "y": 22,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "spell_factory_1",
+   "type": "spell_factory",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 36,
+   "y": 36,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "gold_storage_1",
+   "type": "gold_storage",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 16,
+   "y": 8,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "gold_storage_2",
+   "type": "gold_storage",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 23,
+   "y": 35,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "elixir_storage_1",
+   "type": "elixir_storage",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 7,
+   "y": 15,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "elixir_storage_2",
+   "type": "elixir_storage",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 33,
+   "y": 22,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "barracks_1",
+   "type": "barracks",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 3,
+   "y": 12,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "barracks_2",
+   "type": "barracks",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 18,
+   "y": 3,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "barracks_3",
+   "type": "barracks",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 36,
+   "y": 29,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "laboratory_1",
+   "type": "laboratory",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 23,
+   "y": 4,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "gold_mine_1",
+   "type": "gold_mine",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 4,
+   "y": 22,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "gold_mine_2",
+   "type": "gold_mine",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 14,
+   "y": 36,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "gold_mine_3",
+   "type": "gold_mine",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 24,
+   "y": 39,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "gold_mine_4",
+   "type": "gold_mine",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 29,
+   "y": 35,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "gold_mine_5",
+   "type": "gold_mine",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 36,
+   "y": 14,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "elixir_collector_1",
+   "type": "elixir_collector",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 2,
+   "y": 17,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "elixir_collector_2",
+   "type": "elixir_collector",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 12,
+   "y": 3,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "elixir_collector_3",
+   "type": "elixir_collector",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 19,
+   "y": 39,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "elixir_collector_4",
+   "type": "elixir_collector",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 39,
+   "y": 24,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "elixir_collector_5",
+   "type": "elixir_collector",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 39,
+   "y": 19,
+   "size": 3,
+   "conf": 0.6
+  },
+  {
+   "id": "builder_hut_1",
+   "type": "builder_hut",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 9,
+   "y": 12,
+   "size": 2,
+   "conf": 0.6
+  },
+  {
+   "id": "builder_hut_2",
+   "type": "builder_hut",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 12,
+   "y": 8,
+   "size": 2,
+   "conf": 0.6
+  },
+  {
+   "id": "builder_hut_3",
+   "type": "builder_hut",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 19,
+   "y": 35,
+   "size": 2,
+   "conf": 0.6
+  },
+  {
+   "id": "builder_hut_4",
+   "type": "builder_hut",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 35,
+   "y": 18,
+   "size": 2,
+   "conf": 0.6
+  },
+  {
+   "id": "builder_hut_5",
+   "type": "builder_hut",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 29,
+   "y": 2,
+   "size": 2,
+   "conf": 0.6
+  },
+  {
+   "id": "air_defense_1",
+   "type": "air_defense",
+   "level": 1,
+   "level_source": "th_default",
+   "x": 24,
+   "y": 22,
+   "size": 3,
+   "conf": 1.0
+  }
+ ],
+ "walls": [
+  [
+   7,
+   27
+  ],
+  [
+   8,
+   27
+  ],
+  [
+   9,
+   24
+  ],
+  [
+   9,
+   25
+  ],
+  [
+   9,
+   26
+  ],
+  [
+   9,
+   27
+  ],
+  [
+   10,
+   27
+  ],
+  [
+   11,
+   27
+  ],
+  [
+   12,
+   20
+  ],
+  [
+   12,
+   27
+  ],
+  [
+   13,
+   19
+  ],
+  [
+   13,
+   20
+  ],
+  [
+   13,
+   21
+  ],
+  [
+   13,
+   27
+  ],
+  [
+   13,
+   33
+  ],
+  [
+   14,
+   20
+  ],
+  [
+   14,
+   27
+  ],
+  [
+   14,
+   28
+  ],
+  [
+   14,
+   29
+  ],
+  [
+   14,
+   30
+  ],
+  [
+   14,
+   31
+  ],
+  [
+   14,
+   32
+  ],
+  [
+   14,
+   33
+  ],
+  [
+   14,
+   34
+  ],
+  [
+   15,
+   27
+  ],
+  [
+   15,
+   33
+  ],
+  [
+   16,
+   26
+  ],
+  [
+   16,
+   27
+  ],
+  [
+   16,
+   28
+  ],
+  [
+   16,
+   33
+  ],
+  [
+   17,
+   27
+  ],
+  [
+   17,
+   33
+  ],
+  [
+   18,
+   33
+  ],
+  [
+   19,
+   13
+  ],
+  [
+   19,
+   33
+  ],
+  [
+   20,
+   13
+  ],
+  [
+   20,
+   33
+  ],
+  [
+   21,
+   13
+  ],
+  [
+   21,
+   14
+  ],
+  [
+   21,
+   15
+  ],
+  [
+   21,
+   16
+  ],
+  [
+   21,
+   17
+  ],
+  [
+   21,
+   18
+  ],
+  [
+   21,
+   19
+  ],
+  [
+   21,
+   20
+  ],
+  [
+   21,
+   21
+  ],
+  [
+   21,
+   29
+  ],
+  [
+   21,
+   30
+  ],
+  [
+   21,
+   31
+  ],
+  [
+   21,
+   32
+  ],
+  [
+   21,
+   33
+  ],
+  [
+   22,
+   16
+  ],
+  [
+   22,
+   33
+  ],
+  [
+   23,
+   16
+  ],
+  [
+   23,
+   33
+  ],
+  [
+   24,
+   9
+  ],
+  [
+   24,
+   16
+  ],
+  [
+   24,
+   33
+  ],
+  [
+   25,
+   9
+  ],
+  [
+   25,
+   16
+  ],
+  [
+   25,
+   31
+  ],
+  [
+   25,
+   32
+  ],
+  [
+   25,
+   33
+  ],
+  [
+   26,
+   9
+  ],
+  [
+   26,
+   16
+  ],
+  [
+   26,
+   33
+  ],
+  [
+   26,
+   34
+  ],
+  [
+   27,
+   9
+  ],
+  [
+   27,
+   10
+  ],
+  [
+   27,
+   11
+  ],
+  [
+   27,
+   12
+  ],
+  [
+   27,
+   13
+  ],
+  [
+   27,
+   14
+  ],
+  [
+   27,
+   15
+  ],
+  [
+   27,
+   16
+  ],
+  [
+   27,
+   17
+  ],
+  [
+   27,
+   18
+  ],
+  [
+   27,
+   19
+  ],
+  [
+   27,
+   20
+  ],
+  [
+   27,
+   21
+  ],
+  [
+   27,
+   33
+  ],
+  [
+   27,
+   34
+  ],
+  [
+   28,
+   14
+  ],
+  [
+   28,
+   21
+  ],
+  [
+   28,
+   32
+  ],
+  [
+   28,
+   33
+  ],
+  [
+   28,
+   34
+  ],
+  [
+   29,
+   14
+  ],
+  [
+   29,
+   21
+  ],
+  [
+   29,
+   33
+  ],
+  [
+   29,
+   34
+  ],
+  [
+   30,
+   14
+  ],
+  [
+   30,
+   21
+  ],
+  [
+   30,
+   27
+  ],
+  [
+   30,
+   33
+  ],
+  [
+   30,
+   34
+  ],
+  [
+   31,
+   14
+  ],
+  [
+   31,
+   21
+  ],
+  [
+   31,
+   27
+  ],
+  [
+   31,
+   33
+  ],
+  [
+   31,
+   34
+  ],
+  [
+   32,
+   14
+  ],
+  [
+   32,
+   27
+  ],
+  [
+   32,
+   33
+  ],
+  [
+   32,
+   34
+  ],
+  [
+   33,
+   13
+  ],
+  [
+   33,
+   14
+  ],
+  [
+   33,
+   15
+  ],
+  [
+   33,
+   16
+  ],
+  [
+   33,
+   17
+  ],
+  [
+   33,
+   18
+  ],
+  [
+   33,
+   19
+  ],
+  [
+   33,
+   26
+  ],
+  [
+   33,
+   27
+  ],
+  [
+   33,
+   28
+  ],
+  [
+   33,
+   33
+  ],
+  [
+   33,
+   34
+  ],
+  [
+   34,
+   14
+  ],
+  [
+   34,
+   27
+  ],
+  [
+   34,
+   28
+  ],
+  [
+   34,
+   29
+  ],
+  [
+   34,
+   30
+  ],
+  [
+   34,
+   31
+  ],
+  [
+   34,
+   32
+  ],
+  [
+   34,
+   33
+  ],
+  [
+   34,
+   34
+  ],
+  [
+   34,
+   35
+  ],
+  [
+   34,
+   36
+  ],
+  [
+   35,
+   33
+  ],
+  [
+   35,
+   34
+  ],
+  [
+   36,
+   34
+  ],
+  [
+   37,
+   34
+  ],
+  [
+   39,
+   2
+  ],
+  [
+   40,
+   2
+  ],
+  [
+   41,
+   2
+  ],
+  [
+   41,
+   3
+  ],
+  [
+   41,
+   4
+  ]
+ ],
+ "compartments": []
+}

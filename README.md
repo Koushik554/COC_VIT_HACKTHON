@@ -73,10 +73,13 @@ Check your keys: `python scripts/check_keys.py "#YOURTAG"`
 ```
 shared/schemas.py        data contracts (BaseLayout, SimResult, AgentEvent, PlayerProfile)
 data/game_stats.json     troop + defense stats (placeholders until verified)
-data/demo_bases/         3 demo bases (regenerate: python -m data.make_demo_bases)
+data/demo_bases/         demo_01-03 (made-up TH12-14, regenerate: python -m data.make_demo_bases)
+                         demo_04 = REAL TH5 enemy screenshot, scanned + editor-fixed (demo story: giants rejected -> balloons verified)
+data/samples/            real screenshots for testing the detector (P2)
+perception/grid_mapper.py  detection boxes -> 44x44 grid + walls from pixels (P2's YOLO plugs in here)
 engine/                  heatmap, trap map, CC range, A* paths, damage, wall compartments
 agents/battle_flow.py    Scout → Tactician ⇄ Critic (max 3) → Chief  (rule-based for now)
-backend/main.py          FastAPI + WebSocket
+backend/                 FastAPI + WebSocket, security, SQLite, CoC client, Gemini helper (llm.py), uploads
 frontend/dev_viewer.html throwaway viewer at /viewer (safety net)
 ml/                      detector training notes
 scripts/check_keys.py    Phase 0 key check

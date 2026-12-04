@@ -11,9 +11,11 @@ Model (keep it explainable, not perfect):
 """
 from __future__ import annotations
 
+import copy
 import heapq
 import json
 import math
+from functools import lru_cache
 from pathlib import Path
 
 from engine.walls import region_map
@@ -22,6 +24,25 @@ from shared.schemas import GRID_SIZE, BaseLayout, CCRange, SimResult, TroopPath,
 STATS = json.loads((Path(__file__).resolve().parents[1] / "data" / "game_stats.json").read_text())
 DEFENSES = STATS["defenses"]
 TROOPS = STATS["troops"]
+
+
+@lru_cache(maxsize=32)
+def stats_for(th: int) -> tuple[dict, dict]:
+    """(defenses, troops) with dps/hp replaced by th_overrides[th] when we have numbers for that TH.
+    Ranges, sizes and targeting never change with level, so only those values are overridden."""
+    d, t = copy.deepcopy(DEFENSES), copy.deepcopy(TROOPS)
+    over = STATS.get("th_overrides", {}).get(str(th), {})
+    for name, vals in over.get("defenses", {}).items():
+        d[name].update(vals)
+    for name, vals in over.get("troops", {}).items():
+        t[name].update(vals)
+    return d, t
+
+
+def troops_available(th: int) -> set[str]:
+    return {name for name, st in TROOPS.items() if st.get("unlock_th", 1) <= th}
+
+
 DANGEROUS = {"inferno_tower", "x_bow", "eagle_artillery", "scattershot", "bomb_tower"}
 
 Grid = list[list[float]]
@@ -52,7 +73,7 @@ def heatmap(layout: BaseLayout, air: bool = False) -> Grid:
     for b in defenses(layout):
         if not _hits(b, air):
             continue
-        dps = DEFENSES[b.type]["dps"]
+        dps = stats_for(layout.town_hall)[0][b.type]["dps"]
         for ty in range(GRID_SIZE):
             for tx in range(GRID_SIZE):
                 if _covers(b, tx, ty):
@@ -121,8 +142,14 @@ def _astar(start, goal_tiles: set, blocked: set, walls: set, wall_cost: float):
 
 
 def troop_path(layout: BaseLayout, troop: str, drop: tuple[int, int], max_targets: int = 6) -> list:
-    """Walk the troop target-to-target (nearest first). Destroyed buildings stop blocking."""
+    return _walk(layout, troop, drop, max_targets)[0]
+
+
+def _walk(layout: BaseLayout, troop: str, drop: tuple[int, int], max_targets: int = 6):
+    """Walk the troop target-to-target (nearest first). Destroyed buildings stop blocking.
+    Returns (tiles, arrivals) where arrivals = [(index in tiles, building destroyed there)]."""
     st = TROOPS[troop]
+    arrivals = []
     alive = [b for b in layout.buildings
              if st["target"] != "defenses" or b.type in DEFENSES]
     walls = {tuple(w) for w in layout.walls}
@@ -139,30 +166,63 @@ def troop_path(layout: BaseLayout, troop: str, drop: tuple[int, int], max_target
             break
         full += seg[1:]
         pos = seg[-1]
+        arrivals.append((len(full) - 1, target))
         alive.remove(target)
         layout = layout.model_copy(update={"buildings": [b for b in layout.buildings if b.id != target.id]})
-    return full
+    return full, arrivals
+
+
+def building_hp(b, th: int) -> float:
+    defs = stats_for(th)[0]
+    if b.type in defs and "hp" in defs[b.type]:
+        return defs[b.type]["hp"]
+    return STATS["non_defense_hp_by_size"].get(str(b.size), 800)
+
+
+def army_count(th: int, troop: str, n_types: int) -> int:
+    """How many of this troop a full army holds when camp space is split evenly across n_types."""
+    caps = STATS["army_capacity"]
+    capacity = caps.get(str(th), caps["default"])
+    return max(1, round(capacity / n_types / TROOPS[troop]["housing"]))
 
 
 def simulate(layout: BaseLayout, troops: list[str], drop: tuple[int, int] = (2, 22),
-             group_size: int = 10) -> SimResult:
+             group_size: int | None = None) -> SimResult:
+    """group_size=None: derive each troop's count from army camp capacity and housing space."""
     ground, air = heatmap(layout, air=False), heatmap(layout, air=True)
     traps = trap_map(layout)
     cc = cc_range(layout)
     paths, dmg, warnings = [], {}, []
     for troop in troops:
-        st = TROOPS[troop]
-        tiles = troop_path(layout, troop, drop)
-        heat = air if st["air"] else ground
+        st = stats_for(layout.town_hall)[1][troop]
+        tiles, arrivals = _walk(layout, troop, drop)
+        # Time-stepped damage: walk tile by tile; at each target the group spends time destroying it,
+        # and a destroyed defense stops shooting for the rest of the attack.
+        defs_th = stats_for(layout.town_hall)[0]
+        shooters = [b for b in defenses(layout) if _hits(b, st["air"]) and defs_th[b.type]["dps"] > 0]
+        alive = {b.id for b in shooters}
+        arrive_at = {i: b for i, b in arrivals}
         seconds_per_tile = 16 / st["speed"]
-        taken = sum(heat[y][x] for x, y in tiles) * seconds_per_tile
-        dmg[troop] = round(taken / (st["hp"] * group_size), 2)
+        count = group_size or army_count(layout.town_hall, troop, len(troops))
+        group_dps = max(st["dps"], 1) * count
+        taken = 0.0
+        alive_at_tile = []
+        for i, (x, y) in enumerate(tiles):
+            incoming = sum(defs_th[b.type]["dps"] for b in shooters if b.id in alive and _covers(b, x, y))
+            taken += incoming * seconds_per_tile
+            if i in arrive_at:
+                target = arrive_at[i]
+                taken += incoming * building_hp(target, layout.town_hall) / group_dps  # time to destroy it
+                alive.discard(target.id)
+            alive_at_tile.append(set(alive))
+        dmg[troop] = round(taken / (st["hp"] * count), 2)
         paths.append(TroopPath(troop=troop, tiles=tiles))
 
         warned = set()
-        for x, y in tiles:
+        for i, (x, y) in enumerate(tiles):
             for b in defenses(layout):
-                if b.type in DANGEROUS and b.id not in warned and _hits(b, st["air"]) and _covers(b, x, y):
+                if (b.type in DANGEROUS and b.id not in warned and b.id in alive_at_tile[i]
+                        and _hits(b, st["air"]) and _covers(b, x, y)):
                     warned.add(b.id)
                     warnings.append(Warning(id=f"w{len(warnings) + 1}",
                                             text=f"{troop} path enters {b.id} range", tile=(x, y)))

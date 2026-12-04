@@ -41,7 +41,7 @@ async function loadBase() {
   const id = document.getElementById('base').value;
   base = await (await fetch(`/api/bases/${id}`)).json();
   sim = await (await fetch(`/api/bases/${id}/simulate`, {method: 'POST',
-    headers: {'Content-Type': 'application/json'}, body: JSON.stringify({troops: ['hog_rider'], drop: [2, 22]})})).json();
+    headers: {'Content-Type': 'application/json'}, body: JSON.stringify({troops: [base.town_hall >= 7 ? 'hog_rider' : 'giant'], drop: [2, 22]})})).json();  // only troops this TH has
   draw();
 }
 function draw() {

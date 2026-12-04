@@ -1,19 +1,21 @@
 {
-  "_note": "STARTER VALUES - M7 must verify every number against the Clash of Clans wiki in hours 1-4, then set verified=true. Ranges in tiles, dps is a single representative max-level-for-TH14 value.",
+  "_note": "STARTER VALUES - M7 must verify every number against the Clash of Clans wiki, then set verified=true. Ranges in tiles. Base values are TH14-ish max levels; th_overrides replace dps/hp for lower Town Halls. unlock_th = first Town Hall where the troop exists.",
   "defenses": {
-    "cannon":         {"size": 3, "range_min": 0, "range": 9,  "targets": "ground",  "dps": 160, "verified": false},
-    "archer_tower":   {"size": 3, "range_min": 0, "range": 10, "targets": "both",    "dps": 150, "verified": false},
-    "mortar":         {"size": 3, "range_min": 4, "range": 11, "targets": "ground",  "dps": 30,  "splash": 1.5, "verified": false},
-    "air_defense":    {"size": 3, "range_min": 0, "range": 10, "targets": "air",     "dps": 400, "verified": false},
-    "wizard_tower":   {"size": 3, "range_min": 0, "range": 7,  "targets": "both",    "dps": 80,  "splash": 1.0, "verified": false},
-    "air_sweeper":    {"size": 2, "range_min": 0, "range": 15, "targets": "air",     "dps": 0,   "verified": false},
-    "hidden_tesla":   {"size": 2, "range_min": 0, "range": 7,  "targets": "both",    "dps": 150, "verified": false},
-    "bomb_tower":     {"size": 3, "range_min": 0, "range": 6,  "targets": "ground",  "dps": 70,  "splash": 1.5, "verified": false},
-    "x_bow":          {"size": 3, "range_min": 0, "range": 14, "targets": "ground",  "dps": 190, "verified": false},
-    "inferno_tower":  {"size": 2, "range_min": 0, "range": 9,  "targets": "both",    "dps": 300, "verified": false},
-    "eagle_artillery":{"size": 4, "range_min": 7, "range": 50, "targets": "ground",  "dps": 150, "verified": false},
-    "scattershot":    {"size": 3, "range_min": 3, "range": 10, "targets": "both",    "dps": 150, "verified": false}
+    "cannon":         {"size": 3, "range_min": 0, "range": 9,  "targets": "ground",  "dps": 160, "hp": 2000, "verified": false},
+    "archer_tower":   {"size": 3, "range_min": 0, "range": 10, "targets": "both",    "dps": 150, "hp": 1700, "verified": false},
+    "mortar":         {"size": 3, "range_min": 4, "range": 11, "targets": "ground",  "dps": 30,  "splash": 1.5, "hp": 1400, "verified": false},
+    "air_defense":    {"size": 3, "range_min": 0, "range": 10, "targets": "air",     "dps": 400, "hp": 1500, "verified": false},
+    "wizard_tower":   {"size": 3, "range_min": 0, "range": 7,  "targets": "both",    "dps": 80,  "splash": 1.0, "hp": 2300, "verified": false},
+    "air_sweeper":    {"size": 2, "range_min": 0, "range": 15, "targets": "air",     "dps": 0,   "hp": 1000, "verified": false},
+    "hidden_tesla":   {"size": 2, "range_min": 0, "range": 7,  "targets": "both",    "dps": 150, "hp": 1200, "verified": false},
+    "bomb_tower":     {"size": 3, "range_min": 0, "range": 6,  "targets": "ground",  "dps": 70,  "splash": 1.5, "hp": 1700, "verified": false},
+    "x_bow":          {"size": 3, "range_min": 0, "range": 14, "targets": "ground",  "dps": 190, "hp": 4000, "verified": false},
+    "inferno_tower":  {"size": 2, "range_min": 0, "range": 9,  "targets": "both",    "dps": 300, "hp": 3500, "verified": false},
+    "eagle_artillery":{"size": 4, "range_min": 7, "range": 50, "targets": "ground",  "dps": 150, "hp": 4500, "verified": false},
+    "scattershot":    {"size": 3, "range_min": 3, "range": 10, "targets": "both",    "dps": 150, "hp": 4000, "verified": false}
   },
+  "army_capacity": {"_note": "total housing space of all army camps; placeholder values", "5": 135, "default": 300},
+  "non_defense_hp_by_size": {"2": 400, "3": 1000, "4": 2500},
   "non_defense": {
     "town_hall":     {"size": 4},
     "clan_castle":   {"size": 3, "troop_range": 12},
@@ -25,17 +27,40 @@
     "army_camp":     {"size": 4},
     "barracks":      {"size": 3},
     "laboratory":    {"size": 3},
+    "spell_factory": {"size": 3},
     "builder_hut":   {"size": 2},
     "wall":          {"size": 1}
   },
   "troops": {
-    "barbarian":    {"hp": 200,  "dps": 40,  "speed": 16, "air": false, "housing": 1,  "target": "any",       "verified": false},
-    "archer":       {"hp": 80,   "dps": 35,  "speed": 24, "air": false, "housing": 1,  "target": "any",       "verified": false},
-    "giant":        {"hp": 2000, "dps": 70,  "speed": 12, "air": false, "housing": 5,  "target": "defenses",  "verified": false},
-    "wall_breaker": {"hp": 70,   "dps": 0,   "speed": 24, "air": false, "housing": 2,  "target": "walls",     "verified": false},
-    "hog_rider":    {"hp": 1000, "dps": 200, "speed": 24, "air": false, "housing": 5,  "target": "defenses",  "jumps_walls": true, "verified": false},
-    "balloon":      {"hp": 800,  "dps": 300, "speed": 10, "air": true,  "housing": 5,  "target": "defenses",  "verified": false},
-    "dragon":       {"hp": 3800, "dps": 300, "speed": 16, "air": true,  "housing": 20, "target": "any",       "verified": false},
-    "pekka":        {"hp": 7000, "dps": 600, "speed": 16, "air": false, "housing": 25, "target": "any",       "verified": false}
+    "barbarian":    {"hp": 200,  "dps": 40,  "speed": 16, "air": false, "housing": 1,  "target": "any",       "unlock_th": 1, "verified": false},
+    "archer":       {"hp": 80,   "dps": 35,  "speed": 24, "air": false, "housing": 1,  "target": "any",       "unlock_th": 1, "verified": false},
+    "giant":        {"hp": 2000, "dps": 70,  "speed": 12, "air": false, "housing": 5,  "target": "defenses",  "unlock_th": 2, "verified": false},
+    "wall_breaker": {"hp": 70,   "dps": 0,   "speed": 24, "air": false, "housing": 2,  "target": "walls",     "unlock_th": 3, "verified": false},
+    "balloon":      {"hp": 800,  "dps": 300, "speed": 10, "air": true,  "housing": 5,  "target": "defenses",  "unlock_th": 4, "verified": false},
+    "wizard":       {"hp": 250,  "dps": 200, "speed": 16, "air": false, "housing": 4,  "target": "any",       "unlock_th": 5, "verified": false},
+    "hog_rider":    {"hp": 1000, "dps": 200, "speed": 24, "air": false, "housing": 5,  "target": "defenses",  "jumps_walls": true, "unlock_th": 7, "verified": false},
+    "dragon":       {"hp": 3800, "dps": 300, "speed": 16, "air": true,  "housing": 20, "target": "any",       "unlock_th": 7, "verified": false},
+    "pekka":        {"hp": 7000, "dps": 600, "speed": 16, "air": false, "housing": 25, "target": "any",       "unlock_th": 8, "verified": false}
+  },
+  "th_overrides": {
+    "5": {
+      "_note": "Max levels a TH5 can have: cannon/archer tower L6, mortar L3, air defense L3, wizard tower L2; lab-capped troops. Values approximate.",
+      "max_count": {"cannon": 3, "archer_tower": 3, "mortar": 1, "air_defense": 1, "wizard_tower": 1, "town_hall": 1, "clan_castle": 1, "laboratory": 1, "spell_factory": 1, "army_camp": 3, "barracks": 3, "gold_storage": 2, "elixir_storage": 2, "gold_mine": 5, "elixir_collector": 5, "builder_hut": 5},
+      "defenses": {
+        "cannon":       {"dps": 31, "hp": 560},
+        "archer_tower": {"dps": 35, "hp": 580},
+        "mortar":       {"dps": 7, "hp": 500},
+        "air_defense":  {"dps": 140, "hp": 850},
+        "wizard_tower": {"dps": 14, "hp": 680}
+      },
+      "troops": {
+        "barbarian":    {"hp": 85,  "dps": 18},
+        "archer":       {"hp": 33,  "dps": 16},
+        "giant":        {"hp": 520, "dps": 24},
+        "wall_breaker": {"hp": 24},
+        "balloon":      {"hp": 280, "dps": 72},
+        "wizard":       {"hp": 90,  "dps": 70}
+      }
+    }
   }
 }

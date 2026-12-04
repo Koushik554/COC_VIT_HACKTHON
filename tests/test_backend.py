@@ -410,6 +410,105 @@ def test_untrusted_block_cannot_be_escaped():
     assert len(untrusted("x", "a" * 10_000)) < 4200
 
 
+# ======================= base scan (screenshot -> layout) =======================
+def _project(layout, tw=20.0, ratio=0.75, ox=500.0, oy=40.0, art=1.2):
+    """Render a layout's buildings into fake detector boxes using the isometric camera model."""
+    th = tw * ratio
+    boxes = []
+    for b in layout["buildings"]:
+        s = b["size"]
+        gx, gy = b["x"] + s / 2, b["y"] + s / 2
+        cx, cy = ox + (gx - gy) * tw / 2, oy + (gx + gy) * th / 2
+        bottom = cy + s * th / 2
+        boxes.append((b["type"], (cx - s * tw / 2, bottom - s * th - art * s * th, cx + s * tw / 2, bottom)))
+    return boxes
+
+
+def test_grid_mapper_recovers_layout_shape():
+    from perception.grid_mapper import Detection, to_layout
+    src = client.get("/api/bases/demo_01").json()
+    dets = [Detection(type=t, box=box) for t, box in _project(src)]
+    out, _ = to_layout(dets, 14, "t")
+    # absolute position is re-centred, so compare positions relative to the town hall
+    def rel(lay):
+        th = next(b for b in lay["buildings"] if b["type"] == "town_hall")
+        return sorted((b["type"], b["x"] - th["x"], b["y"] - th["y"]) for b in lay["buildings"])
+    exact = sum(a == b for a, b in zip(rel(src), rel(out.model_dump())))
+    assert exact >= 0.9 * len(src["buildings"]), f"only {exact}/{len(src['buildings'])} placed exactly"
+
+
+def _scan_reply(boxes, w, h, th=5):
+    return {"town_hall": th, "buildings": [
+        {"type": t, "box_2d": [y0 / h * 1000, x0 / w * 1000, y1 / h * 1000, x1 / w * 1000]}
+        for t, (x0, y0, x1, y1) in boxes]}
+
+
+def test_base_scan_saves_layout_and_flags_counts():
+    fresh()
+    import cv2
+    import numpy as np
+    src = client.get("/api/bases/demo_01").json()
+    boxes = _project(src, tw=14, ox=650, oy=20)
+    img = np.full((800, 1300, 3), (40, 160, 70), np.uint8)  # plain grass
+    png = cv2.imencode(".png", img)[1].tobytes()
+    restore = _fake_gemini(_scan_reply(boxes, 1300, 800, th=5))
+    try:
+        r = client.post("/api/upload/base", files={"file": ("base.png", png, "image/png")})
+    finally:
+        restore()
+    assert r.status_code == 200, r.text
+    res = r.json()
+    assert res["base_id"].startswith("scan_") and res["base_id"] in client.get("/api/bases").json()
+    assert any("TH5 allows" in w for w in res["warnings"])  # demo_01 has TH14 defenses: far too many for TH5
+    assert any("no walls" in w for w in res["warnings"])  # plain grass image: honest about walls
+    # the scanned base works in the rest of the system
+    assert client.post(f"/api/bases/{res['base_id']}/simulate", json={"troops": ["giant"]}).status_code == 200
+    assert client.post(f"/api/bases/{res['base_id']}/simulate", json={"troops": ["hog_rider"]}).status_code == 422
+
+
+def test_attack_base_scan_garbage_from_model():
+    fresh()
+    import cv2
+    import numpy as np
+    png = cv2.imencode(".png", np.full((300, 400, 3), (40, 160, 70), np.uint8))[1].tobytes()
+    junk = {"town_hall": 99, "buildings": [
+        {"type": "nuke", "box_2d": [0, 0, 10, 10]},
+        {"type": "cannon", "box_2d": [-500, -500, 99999, 99999]},
+        {"type": "cannon", "box_2d": [5, 5]},
+        {"type": "cannon", "box_2d": [500, 500, 500, 500]},
+    ] + [{"type": "cannon", "box_2d": [10, 10, 60, 60]}] * 500}
+    restore = _fake_gemini(junk)
+    try:
+        r = client.post("/api/upload/base", files={"file": ("b.png", png, "image/png")})
+        assert r.status_code == 422 and "Town Hall" in r.text  # TH 99 rejected, must pass ?town_hall
+        r = client.post("/api/upload/base?town_hall=5", files={"file": ("b.png", png, "image/png")})
+        assert r.status_code in (200, 422), r.text  # never a 500
+        if r.status_code == 200:
+            assert len(r.json()["layout"]["buildings"]) <= 200
+        assert client.post("/api/upload/base?town_hall=99",
+                           files={"file": ("b.png", png, "image/png")}).status_code == 422
+    finally:
+        restore()
+
+
+# ======================= simulator model =======================
+def test_army_size_follows_housing_space():
+    from engine.simulator import army_count
+    assert army_count(5, "balloon", 1) == 27 and army_count(5, "giant", 3) == 9  # 135 space at TH5
+    assert army_count(14, "pekka", 2) == 6  # not 10 P.E.K.K.As
+
+
+def test_real_enemy_base_story_reject_then_balloons():
+    """demo_04 = the TH5 enemy screenshot (scanned + editor-fixed). TH5 has 1 air defense, so the
+    engine must reject the ground army and verify balloons; this guards the demo story."""
+    fresh()
+    events = ws_events("/ws/battle/demo_04")
+    kinds = [(e["agent"], e["type"]) for e in events]
+    assert ("critic", "reject") in kinds and kinds[-1] == ("chief", "approve")
+    assert "Mass Balloons" in events[-1]["text"] and "Verified" in events[-1]["text"]
+    assert not any("hog" in e["text"].lower() for e in events)  # no Hog Riders at TH5
+
+
 if __name__ == "__main__":
     tests = [(n, f) for n, f in sorted(globals().items(), key=lambda kv: kv[1].__code__.co_firstlineno
                                        if callable(kv[1]) and hasattr(kv[1], "__code__") else 0)

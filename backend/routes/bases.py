@@ -10,7 +10,7 @@ from backend import db
 from backend.config import ROOT
 from backend.security import check_base_id, rate_limit, require_write_key
 from backend.validation import layout_errors
-from engine.simulator import TROOPS, simulate
+from engine.simulator import TROOPS, simulate, troops_available
 from engine.walls import compute_compartments
 from shared.schemas import GRID_SIZE, BaseLayout, SimResult
 
@@ -76,4 +76,8 @@ class SimRequest(BaseModel):
 
 @router.post("/{base_id}/simulate", dependencies=[Depends(rate_limit("simulate"))])
 def run_sim(base_id: str, req: SimRequest) -> SimResult:
-    return simulate(load_base(base_id), req.troops, req.drop)
+    layout = load_base(base_id)
+    missing = set(req.troops) - troops_available(layout.town_hall)
+    if missing:
+        raise HTTPException(422, f"not available at Town Hall {layout.town_hall}: {sorted(missing)}")
+    return simulate(layout, req.troops, req.drop)
