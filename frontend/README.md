@@ -22,6 +22,7 @@ npm run dev   # http://localhost:3000 (backend CORS already allows it)
 | `POST /api/profile/{tag}/refresh` | pulls the player from the CoC API → `PlayerProfile` (tag without `#`, e.g. `2PP`) |
 | `GET /api/profile/{tag}` | saved `PlayerProfile` |
 | `PATCH /api/profile/{tag}` body `{heroes_upgrading, builders_free, lab_busy_until, war_days}` | the manual edit form |
+| `POST /api/village/{tag}/plan` (optional body `{"start": ISO time}`) | Village Room: `schedule` (hours from `start`, `lane` = builder number, `moved_for_war`), `unscheduled`, `war_windows`, `verified`, `events` |
 
 Shapes: `shared/schemas.py`. Grids are `[y][x]`, 44×44. Full interactive docs: http://localhost:8000/docs
 

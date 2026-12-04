@@ -265,6 +265,60 @@ def test_untrusted_coc_data_is_contained():
             assert e.status_code == 502
 
 
+# ======================= village room =======================
+def _village_profile(**edit):
+    client.post("/api/profile/2PP/refresh")
+    body = {"heroes_upgrading": ["grand_warden"], "builders_free": 2,
+            "war_days": ["2026-12-05", "2026-12-06"], **edit}
+    assert client.patch("/api/profile/2PP", json=body).status_code == 200
+
+
+def test_village_plan_respects_war_days_and_limits():
+    fresh()
+    _village_profile()
+    r = client.post("/api/village/2PP/plan", json={"start": "2026-12-04T10:00:00Z"})
+    assert r.status_code == 200, r.text
+    plan = r.json()
+    assert plan["verified"] and plan["events"][-1]["agent"] == "chief" and plan["events"][-1]["type"] == "approve"
+    wars = plan["war_windows"]
+    heroes = [s for s in plan["schedule"] if s["hero"]]
+    assert heroes and all(not (s["start_hour"] < b and a < s["end_hour"]) for s in heroes for a, b in wars)
+    assert any(s["moved_for_war"] for s in heroes)
+    assert not any(s["id"] == "hero_grand_warden" for s in plan["schedule"])  # already upgrading
+    assert all(e["evidence"] for e in plan["events"])
+
+
+def test_village_zero_builders_and_busy_lab():
+    fresh()
+    _village_profile(builders_free=0, lab_busy_until="2026-12-20T00:00:00Z")
+    plan = client.post("/api/village/2PP/plan", json={"start": "2026-12-04T00:00:00Z"}).json()
+    assert plan["verified"] and not any(s["resource"] == "builder" for s in plan["schedule"])
+    assert all(s["start_hour"] >= plan["lab_free_at"] for s in plan["schedule"])
+
+
+def test_attack_village_inputs():
+    fresh()
+    assert client.post("/api/village/QQQ/plan").status_code == 404  # valid tag, no saved profile
+    assert client.post("/api/village/<x>/plan").status_code == 422
+    _village_profile()
+    assert client.post("/api/village/2PP/plan", json={"start": "1999-01-01T00:00:00Z"}).status_code == 422
+    assert client.post("/api/village/2PP/plan", json={"builders": 99}).status_code == 422  # extra field
+
+
+def test_chief_catches_tampered_schedule():
+    from engine.upgrade_solver import verify
+    wars = [(14, 38)]
+    hero_on_war_day = [{"id": "hero_aq", "resource": "builder", "start_hour": 20, "end_hour": 92, "hero": True}]
+    assert verify(hero_on_war_day, 2, 0, wars)
+    too_many = [{"id": f"d{i}", "resource": "builder", "start_hour": 0, "end_hour": 10, "hero": False} for i in range(3)]
+    assert verify(too_many, 2, 0, wars)
+    two_labs = [{"id": f"l{i}", "resource": "lab", "start_hour": 0, "end_hour": 10, "hero": False} for i in range(2)]
+    assert verify(two_labs, 2, 0, wars)
+    early_lab = [{"id": "l", "resource": "lab", "start_hour": 0, "end_hour": 10, "hero": False}]
+    assert verify(early_lab, 2, 5, wars)
+    assert verify([{"id": "x", "resource": "builder", "start_hour": 300, "end_hour": 400, "hero": False}], 2, 0, [])
+
+
 if __name__ == "__main__":
     tests = [(n, f) for n, f in sorted(globals().items(), key=lambda kv: kv[1].__code__.co_firstlineno
                                        if callable(kv[1]) and hasattr(kv[1], "__code__") else 0)

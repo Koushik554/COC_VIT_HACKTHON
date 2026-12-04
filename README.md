@@ -27,8 +27,11 @@ py -3.14 -m venv .venv            # or: python -m venv .venv  (if python is 3.12
 .venv\Scripts\activate            # Windows   (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
 copy .env.example .env            # then fill in your own keys
-uvicorn backend.main:app --reload --port 8000
+uvicorn backend.main:app --port 8000
 ```
+
+After changing Python code, **stop the server (Ctrl+C) and start it again**. `--reload` exists but hung twice on Windows in our tests.
+Run the tests before you push: `python -m tests.test_backend` (all must pass).
 
 **Every new terminal: activate the venv first** (`.venv\Scripts\activate`; you'll see `(.venv)` in the prompt).
 Without it, `python` may be a different version that is missing packages.

@@ -1,0 +1,18 @@
+{
+  "_note": "STARTER VALUES - M7/P3 must verify upgrade times against the wiki (verified=false). Hours per next upgrade, one representative value per item.",
+  "verified": false,
+  "hero_hours": {
+    "barbarian_king": 72, "archer_queen": 72, "grand_warden": 72,
+    "royal_champion": 72, "minion_prince": 48, "dragon_duke": 72
+  },
+  "lab_hours_default": 96,
+  "defense_hours": {
+    "eagle_artillery": 192, "inferno_tower": 168, "scattershot": 168, "x_bow": 144,
+    "air_defense": 120, "wizard_tower": 120, "bomb_tower": 96, "hidden_tesla": 96
+  },
+  "priority": {
+    "hero": 5,
+    "defense": {"eagle_artillery": 4, "inferno_tower": 4, "scattershot": 4, "x_bow": 4, "default": 2},
+    "lab": {"hog_rider": 3, "pekka": 3, "dragon": 3, "balloon": 2, "default": 1}
+  }
+}
