@@ -8,39 +8,37 @@ Our class list is fixed in [perception/classes.py](../perception/classes.py). **
 Every dataset must use exactly these names, e.g. a Roboflow class `Inferno` → rename to `inferno_tower`.
 Drop classes we don't have (decorations, obstacles, traps). Never reorder the list; only append.
 
-## 1. Data (start now: training is the slowest step)
-1. **Public data:** search Roboflow Universe for "clash of clans" building datasets, pick 1–2 with
-   **fully zoomed-out** village views, rename classes as above, export **YOLOv8**.
-2. **Our own screenshots:** 30–50 zoomed-out villages, mixed Town Halls (TH5 + TH12–14 at least),
-   plus `data/samples/th5_video_frame.png`. Put them in one folder.
-3. **Pre-label them with Gemini** (saves hours of box drawing):
+## 1. Data: a public Roboflow dataset (fastest)
+1. Sign in at https://universe.roboflow.com and search **"clash of clans"**. Pick a dataset that has
+   - **whole, zoomed-out Home Villages** (not single buildings, not Builder Base)
+   - our buildings as classes (cannon, archer tower, air defense, inferno, x-bow, town hall, ...)
+   - a few hundred images or more, and a license that allows use (CC BY 4.0 is fine; credit it in the pitch)
+2. **Download Dataset → format "YOLOv8" → "Download zip to computer"**. Unzip it to
+   `ml/datasets/raw/<name>/` (the folder with `data.yaml` in it). `ml/datasets/` is git-ignored.
+3. Convert it to our class list:
    ```bash
-   python -m ml.gemini_prelabel path/to/screenshots ml/datasets/prelabeled
+   python -m ml.prepare_dataset ml/datasets/raw/<name> --out ml/datasets/warmind
    ```
-   ~30 s per image. Re-running continues where it stopped.
-4. Upload `ml/datasets/prelabeled/images` + `labels` to Roboflow (format YOLOv8) and **fix every box**.
-   Gemini mislabels some buildings (we saw it call a cannon "mortar" and miss an air defense).
-5. Merge with the public dataset in Roboflow. Split train/val 80/20. Export YOLOv8.
+   It prints what was **mapped** and what was **DROPPED**. If a dropped class is really one of ours
+   (e.g. `Inferno T`), add `--map "Inferno T=inferno_tower"` and run again (delete the out folder first).
+   Several datasets? List them all: `python -m ml.prepare_dataset raw/a raw/b --out ...`
+4. Zip the **contents** of `ml/datasets/warmind` as `warmind.zip`
+   (PowerShell: `Compress-Archive ml/datasets/warmind/* warmind.zip`).
 
-## 2. Train (Colab or Kaggle, free GPU)
-```python
-!pip install ultralytics
-from ultralytics import YOLO
-model = YOLO("yolo11n.pt")                      # nano: fast enough for CPU inference
-model.train(data="data.yaml", epochs=60, imgsz=1024, batch=16, patience=15)
-m = model.val()
-print(m.box.map50, m.box.map, m.box.mp, m.box.mr)  # mAP50, mAP50-95, precision, recall
-```
-`imgsz=1024` matters: buildings are small in a zoomed-out screenshot. ~30–40 min on a T4.
+Optional, later: our own screenshots, pre-labelled by Gemini, fixed by hand in Roboflow:
+`python -m ml.gemini_prelabel path/to/screenshots ml/datasets/prelabeled` (~30 s per image), upload
+`images` + `labels` to Roboflow, fix every box, export YOLOv8, and pass that folder to `prepare_dataset` too.
+
+## 2. Train on Colab (free T4 GPU)
+1. Open https://colab.research.google.com → **Upload** → [`ml/train_colab.ipynb`](train_colab.ipynb).
+2. **Runtime → Change runtime type → T4 GPU**. Run all cells. Cell 3 asks for `warmind.zip`.
+3. ~30–40 min. The last cell downloads **`best.pt`** and **`metrics.json`** (real measured numbers,
+   including AP per class).
 
 ## 3. Hand over
 1. Copy `runs/detect/train/weights/best.pt` → `ml/weights/best.pt` (commit it; `.gitignore` allows this one file).
-2. Write `ml/metrics.json` (the evaluation page reads it):
-   ```json
-   {"model": "yolo11n", "map50": 0.81, "map50_95": 0.55, "precision": 0.84, "recall": 0.78,
-    "images_val": 40, "trained_at": "2026-12-05"}
-   ```
-   Use the real numbers from `model.val()`. Never type in numbers you didn't measure.
+2. Copy the downloaded `metrics.json` → `ml/metrics.json` (the evaluation page shows it as is).
+   It is written by the notebook from `model.val()`: never edit or type in numbers.
 3. On the backend machine: `pip install ultralytics`, restart the server, upload a screenshot:
    the response now says `"detector": "yolo"`.
 

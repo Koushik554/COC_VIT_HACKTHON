@@ -806,6 +806,40 @@ def test_attack_village_goal_too_long():
     assert client.post("/api/village/2PP/plan", json={"goal": "x" * 201}).status_code == 422
 
 
+# ======================= M1: dataset preparation for YOLO training =======================
+def test_prepare_dataset_maps_roboflow_names_to_our_classes():
+    import json as _json
+    from ml.prepare_dataset import normalise, prepare
+    from perception.classes import CLASS_ID
+    assert normalise("Cannon-12") == "cannon" and normalise("TH13") == "th" and normalise("wall1") == "wall"
+    src = Path(tempfile.mkdtemp(prefix="rf_"))
+    (src / "data.yaml").write_text("train: ../train/images\nnc: 5\n"
+                                   "names: ['Inferno', 'X-Bow', 'cannon_lvl12', 'Decoration', 'TH13']\n")
+    for split in ("train", "valid"):
+        (src / split / "images").mkdir(parents=True)
+        (src / split / "labels").mkdir(parents=True)
+    png = _png(40, 40)
+    (src / "train/images/a.png").write_bytes(png)
+    (src / "train/labels/a.txt").write_text(
+        "0 0.5 0.5 0.1 0.1\n1 0.2 0.2 0.1 0.1\n3 0.3 0.3 0.1 0.1\n"    # inferno, xbow, decoration(dropped)
+        "2 0.1 0.1 0.2\n9 0.5 0.5 0.1 0.1\nhack 1 2 3 4\n"                 # malformed, unknown id, junk
+        "4 0.1 0.2 0.3 0.4 0.5 0.6\n2 1.5 0.5 0.1 0.1\n")                  # polygon, out of range
+    (src / "train/images/only_deco.png").write_bytes(png)
+    (src / "train/labels/only_deco.txt").write_text("3 0.5 0.5 0.1 0.1\n")  # nothing of ours: skipped
+    (src / "valid/images/b.png").write_bytes(png)
+    (src / "valid/labels/b.txt").write_text("4 0.5 0.5 0.2 0.2\n2 0.4 0.4 0.1 0.1\n")
+    out = Path(tempfile.mkdtemp(prefix="wm_")) / "ds"
+    r = prepare([src], out, {})
+    assert r["images"] == {"train": 1, "val": 1} and r["bad_lines"] == 5
+    assert r["sources"][0]["dropped"] == ["Decoration"]
+    lines = (out / "labels/train/s0_a.txt").read_text().split()
+    assert lines[0] == str(CLASS_ID["inferno_tower"]) and lines[5] == str(CLASS_ID["x_bow"])
+    val = (out / "labels/val/s0_b.txt").read_text().splitlines()
+    assert [int(x.split()[0]) for x in val] == [CLASS_ID["town_hall"], CLASS_ID["cannon"]]
+    assert "names:\n  0: town_hall" in (out / "data.yaml").read_text()
+    assert _json.loads((out / "report.json").read_text())["boxes"]["inferno_tower"] == 1
+
+
 if __name__ == "__main__":
     tests = [(n, f) for n, f in sorted(globals().items(), key=lambda kv: kv[1].__code__.co_firstlineno
                                        if callable(kv[1]) and hasattr(kv[1], "__code__") else 0)
