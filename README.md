@@ -19,7 +19,7 @@ Three layers: **our trained model does the seeing** · **LLM agents do the reaso
 ## Setup (every laptop)
 
 ```bash
-git clone <repo-url> && cd warmind
+git clone https://github.com/Koushik554/COC_VIT_HACKTHON.git && cd COC_VIT_HACKTHON
 python -m venv .venv
 .venv\Scripts\activate            # Windows   (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
