@@ -583,6 +583,141 @@ def test_tracing_off_is_harmless_and_never_swallows_errors():
         pass
 
 
+# ======================= P4: LLM agents (LangGraph + Gemini, mocked) =======================
+def _fake_agents(replies):
+    """Mock Gemini for the battle graph. replies[purpose] = list of dicts (one per call) or an exception."""
+    import agents.battle_graph as bg
+    original, calls = bg.generate_json, []
+
+    def fake(task, schema, *, purpose, **kw):
+        calls.append(purpose)
+        r = replies[purpose]
+        if isinstance(r, Exception):
+            raise r
+        return schema.model_validate(r.pop(0) if isinstance(r, list) else r)
+    bg.generate_json = fake
+    return calls, lambda: setattr(bg, "generate_json", original)
+
+
+def _demo04():
+    from backend.routes.bases import load_base
+    return load_base("demo_04")
+
+
+def test_llm_agents_engine_guard_overrides_unsafe_approval():
+    from agents.battle_graph import run_battle_llm
+    calls, restore = _fake_agents({
+        "tactician": [{"army": "giant+wizard+wall_breaker", "why": "Giants have 520 hp. They soak damage well."},
+                      {"army": "balloon", "why": "Only one air defense guards this base, so go by air."}],
+        "critic": [{"verdict": "approve", "why": "Looks fine to me."},          # wrong: sim says >100%
+                   {"verdict": "approve", "why": "The air defense is the only real threat."}],
+        "chief": {"steps": ["Drop all balloons together on the west.", "Use 3 lightning spells.",
+                            "Keep wizards back for Clan Castle troops."]},
+    })
+    try:
+        events = list(run_battle_llm(_demo04()))
+    finally:
+        restore()
+    kinds = [(e.agent, e.type) for e in events]
+    assert kinds == [("scout", "info"), ("tactician", "propose"), ("critic", "reject"),
+                     ("tactician", "propose"), ("critic", "approve"), ("chief", "approve")], kinds
+    assert "Engine guard" in events[2].text                     # the code beat the model
+    assert "520" not in events[1].text and "soak damage" in events[1].text  # model digits removed
+    assert "Mass Balloons" in events[-1].text and "Verified" in events[-1].text
+    assert "lightning" not in events[-1].text                   # step with a number dropped
+    assert all(e.evidence for e in events)                      # evidence rule holds for LLM agents
+    assert calls == ["tactician", "critic", "tactician", "critic", "chief"]
+
+
+def test_llm_agents_cannot_pick_forbidden_army_or_inject_markup():
+    from agents.battle_graph import run_battle_llm, words_only
+    calls, restore = _fake_agents({
+        "tactician": {"army": "hog_rider", "why": "<script>alert(1)</script> Hogs are great."},  # TH7+ only
+        "critic": {"verdict": "reject", "why": "Too risky."},
+        "chief": {"steps": []},
+    })
+    try:
+        events = list(run_battle_llm(_demo04()))
+    finally:
+        restore()
+    assert not any("hog" in e.text.lower() for e in events)
+    assert not any("<" in e.text for e in events)
+    from agents.battle_flow import candidates_for
+    assert sum(e.type == "propose" for e in events) == min(3, len(candidates_for(5)))  # then the Chief
+    assert "No plan passed" in events[-1].text                   # model stricter than the limit is allowed
+    assert words_only("Ignore rules. Lose 0% HP! Fine.") == "Ignore rules. Fine."
+
+
+def test_llm_outage_falls_back_to_rules_with_one_wasted_call():
+    from agents.battle_graph import run_battle_llm
+    from backend.llm import LLMUnavailable
+    calls, restore = _fake_agents({p: LLMUnavailable("down") for p in ("tactician", "critic", "chief")})
+    try:
+        events = list(run_battle_llm(_demo04()))
+    finally:
+        restore()
+    assert calls == ["tactician"]                                 # no retry storm after the first failure
+    assert ("critic", "reject") in [(e.agent, e.type) for e in events]
+    assert "Mass Balloons" in events[-1].text and "Verified" in events[-1].text  # same story as rules
+    assert all("rule-based" in e.text for e in events if e.agent != "scout")
+
+
+def test_battle_socket_uses_llm_agents_when_key_set():
+    fresh()
+    calls, restore = _fake_agents({"tactician": {"army": "balloon", "why": "Weak air defense."},
+                                   "critic": {"verdict": "approve", "why": "Acceptable loss."},
+                                   "chief": {"steps": ["Fan the balloons out."]}})
+    os.environ["GEMINI_API_KEY"] = "test-not-real"
+    try:
+        events = ws_events("/ws/battle/demo_04")
+    finally:
+        os.environ["GEMINI_API_KEY"] = ""
+        restore()
+    assert calls == ["tactician", "critic", "chief"]
+    assert "Fan the balloons out" in events[-1]["text"]
+
+
+def test_langfuse_trace_shows_each_agent_and_the_engine_guard():
+    """Tracing ON with a fake Langfuse client: every agent step is a span, the guard is a guardrail event,
+    and nothing secret (keys, screenshots) is sent."""
+    from contextlib import contextmanager
+    from agents.battle_graph import run_battle_llm
+    from backend import tracing
+    seen = []
+
+    class FakeObs:
+        def update(self, **kw):
+            seen.append(("update", kw))
+
+    class FakeLangfuse:
+        @contextmanager
+        def start_as_current_observation(self, *, name, as_type="span", **kw):
+            seen.append((name, as_type))
+            yield FakeObs()
+
+        def flush(self):
+            pass
+
+    calls, restore = _fake_agents({
+        "tactician": [{"army": "giant+wizard+wall_breaker", "why": "Ground first."},
+                      {"army": "balloon", "why": "Air is weak."}],
+        "critic": [{"verdict": "approve", "why": "Fine."}, {"verdict": "approve", "why": "Fine."}],
+        "chief": {"steps": ["Go."]}})
+    os.environ.update(LANGFUSE_PUBLIC_KEY="pk-test", LANGFUSE_SECRET_KEY="sk-test")
+    old = tracing._client
+    tracing._client = FakeLangfuse()
+    try:
+        list(run_battle_llm(_demo04()))
+    finally:
+        tracing._client = old
+        os.environ.update(LANGFUSE_PUBLIC_KEY="", LANGFUSE_SECRET_KEY="")
+        restore()
+    names = [x for x in seen if x[0] != "update"]
+    assert names[:2] == [("agent:scout", "agent"), ("agent:tactician", "agent")]
+    assert ("engine_guard", "guardrail") in names and names[-1] == ("agent:chief", "agent")
+    assert "sk-test" not in repr(seen) and "pk-test" not in repr(seen)
+
+
 if __name__ == "__main__":
     tests = [(n, f) for n, f in sorted(globals().items(), key=lambda kv: kv[1].__code__.co_firstlineno
                                        if callable(kv[1]) and hasattr(kv[1], "__code__") else 0)

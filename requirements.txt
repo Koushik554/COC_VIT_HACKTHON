@@ -8,7 +8,7 @@ python-multipart>=0.0.9          # screenshot uploads
 opencv-python-headless>=4.9      # M2 affine grid mapping
 ortools>=9.10                    # M3 upgrade solver (CP-SAT)
 scipy>=1.13                      # extra: war board (linear_sum_assignment)
-langgraph>=0.2                   # M4 agent graphs
-google-genai>=0.3                # M4 Gemini Flash + vision
-langfuse>=2.0                    # M5 tracing
+langgraph>=1.0,<2               # M4 agent graphs (StateGraph API)
+google-genai>=1.0               # M4 Gemini Flash + vision
+langfuse>=3.0,<6                 # M5 tracing (start_as_current_observation API; tested on 5.3)
 # YOLO inference: add `ultralytics` here once M1 ships best.pt (training deps live in ml/requirements.txt)

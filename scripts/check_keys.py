@@ -53,4 +53,19 @@ else:
         print(f"COC API  FAILED  (HTTP {r.status_code}){hint}")
         ok = False
 
+# --- Langfuse (optional: tracing) ---
+pk, sk = os.environ.get("LANGFUSE_PUBLIC_KEY", ""), os.environ.get("LANGFUSE_SECRET_KEY", "")
+if not (pk and sk):
+    print("LANGFUSE OFF      - optional; add LANGFUSE_PUBLIC_KEY/SECRET_KEY to .env (cloud.langfuse.com)")
+else:
+    try:
+        from langfuse import Langfuse
+        good = Langfuse(public_key=pk, secret_key=sk,
+                        host=os.environ.get("LANGFUSE_HOST", "https://cloud.langfuse.com")).auth_check()
+    except Exception as e:  # never print the keys, only the error type
+        good = False
+        print(f"LANGFUSE error: {type(e).__name__}")
+    print(f"LANGFUSE {'OK' if good else 'FAILED'}  (check the keys and LANGFUSE_HOST region)")
+    ok &= good
+
 sys.exit(0 if ok else 1)

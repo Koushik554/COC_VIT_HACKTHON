@@ -4,6 +4,8 @@ PS-AI-03 · Clash of Clans AI War Room · Domain: AI & ML
 
 > Other AI tools guess. WarMind sees the base with its own trained model, plans with AI agents, and checks every move with a game engine.
 
+**Project notes, status and review prep: [NOTES.md](NOTES.md)**
+
 Three layers: **our trained model does the seeing** · **LLM agents do the reasoning** · **plain algorithms do the checking**.
 
 ## Team
@@ -13,7 +15,7 @@ Three layers: **our trained model does the seeing** · **LLM agents do the reaso
 | **Leader** | Integration, M7 (game stats, demo bases, pitch), CoC API + player profile | Check `data/game_stats.json` against the wiki; CoC API → player profile |
 | **P2 (ML)** | M1 detector + M2 grid mapping | Merge Roboflow datasets, train YOLO nano on Colab ([ml/README.md](ml/README.md)) |
 | **P3 (Python)** | M3 engine + OR-Tools upgrade solver | Tune `engine/simulator.py`; start the Village Room solver |
-| **P4 (LLM/agents)** | M4 agents + M5 backend | Replace the rule-based `agents/battle_flow.py` with LangGraph + Gemini |
+| **P4 (LLM/agents)** | M4 agents + M5 backend | LLM battle agents in `agents/battle_graph.py` (LangGraph + Gemini); next: Village agent |
 | **P5 (React)** | M6 dashboard | Next.js app drawing the base on a canvas ([frontend/README.md](frontend/README.md)) |
 
 ## Setup (every laptop)
@@ -39,6 +41,20 @@ Without it, `python` may be a different version that is missing packages.
 Open **http://localhost:8000/viewer**, pick a base, click **Run Battle Room**. You should see the heatmap and a troop path, then the agents reject Hog Riders and verify P.E.K.K.A.
 
 Check your keys: `python scripts/check_keys.py "#YOURTAG"`
+
+### Langfuse tracing (optional, recommended for the demo)
+Records every agent step and Gemini call (input, output, model, time) so you can debug the agents and
+show judges a full trace of one battle.
+1. Sign up at https://cloud.langfuse.com (free) → new project → **Settings → API Keys → Create**.
+2. Put them in **your own `.env`** (never in chat, code or commits):
+   `LANGFUSE_PUBLIC_KEY=pk-lf-...`, `LANGFUSE_SECRET_KEY=sk-lf-...`, `LANGFUSE_HOST=` the region URL shown
+   with the keys (`https://cloud.langfuse.com` for EU, `https://us.cloud.langfuse.com` for US).
+3. `python scripts/check_keys.py` → `LANGFUSE OK`. Restart the server, run a battle, open **Tracing** in Langfuse:
+   `battle_run` → `agent:scout` → `agent:tactician` (→ `gemini:tactician`) → `agent:critic` (→ `engine_guard`
+   when the code overrules the model) → `agent:chief`.
+
+Without keys tracing is off and nothing changes. What is sent: prompt text (base facts, simulator results),
+agent messages, model names, timings. Never screenshots or API keys.
 
 ## Rules we agreed in hour 0
 
