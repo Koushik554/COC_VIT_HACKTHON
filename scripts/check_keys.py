@@ -65,7 +65,7 @@ else:
     except Exception as e:  # never print the keys, only the error type
         good = False
         print(f"LANGFUSE error: {type(e).__name__}")
-    print(f"LANGFUSE {'OK' if good else 'FAILED'}  (check the keys and LANGFUSE_HOST region)")
+    print("LANGFUSE OK" if good else "LANGFUSE FAILED  (check the keys and LANGFUSE_HOST region: EU cloud. / US us.cloud.)")
     ok &= good
 
 sys.exit(0 if ok else 1)

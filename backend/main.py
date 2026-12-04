@@ -5,7 +5,9 @@ Dev viewer: http://localhost:8000/viewer · API docs (dev only): http://localhos
 """
 from __future__ import annotations
 
+import asyncio
 import logging
+import os
 import time
 from contextlib import asynccontextmanager
 
@@ -24,11 +26,26 @@ JSON_BODY_LIMIT = 1_000_000  # 1 MB is far more than any real BaseLayout
 UPLOAD_BODY_LIMIT = 8_000_000  # screenshots (upload routes start with /api/upload)
 
 
+def _warm_up() -> None:
+    """Load LangGraph and create the Gemini/Langfuse clients once at startup, so the first battle
+    doesn't pay ~15 s of one-time setup. Errors here are harmless: the first request retries."""
+    try:
+        if os.environ.get("GEMINI_API_KEY"):
+            import agents.battle_graph  # noqa: F401  (LangGraph import ~5 s)
+            from backend.llm import _get_client
+            _get_client()
+        if tracing.enabled():
+            tracing._get()
+    except Exception as e:
+        log.warning("warm-up skipped: %s", type(e).__name__)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db.init()
     if settings.coc_fake:
         log.warning("COC_FAKE=1: player profiles come from data/fixtures, not the real API")
+    asyncio.create_task(asyncio.to_thread(_warm_up))  # in the background: startup stays instant
     yield
     tracing.flush()  # send any buffered Langfuse traces before shutdown
 
