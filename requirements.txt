@@ -1,0 +1,14 @@
+# Backend / engine / agents (installed in the Docker image)
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+numpy>=1.26
+httpx>=0.27
+python-multipart>=0.0.9          # screenshot uploads
+opencv-python-headless>=4.9      # M2 affine grid mapping
+ortools>=9.10                    # M3 upgrade solver (CP-SAT)
+scipy>=1.13                      # extra: war board (linear_sum_assignment)
+langgraph>=0.2                   # M4 agent graphs
+google-genai>=0.3                # M4 Gemini Flash + vision
+langfuse>=2.0                    # M5 tracing
+# YOLO inference: add `ultralytics` here once M1 ships best.pt (training deps live in ml/requirements.txt)

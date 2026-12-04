@@ -1,0 +1,74 @@
+# WarMind: AI War Room
+
+PS-AI-03 · Clash of Clans AI War Room · Domain: AI & ML
+
+> Other AI tools guess. WarMind sees the base with its own trained model, plans with AI agents, and checks every move with a game engine.
+
+Three layers: **our trained model does the seeing** · **LLM agents do the reasoning** · **plain algorithms do the checking**.
+
+## Team
+
+| Person | Owns | Phase 1 task (hours 1–5) |
+|---|---|---|
+| **Leader** | Integration, M7 (game stats, demo bases, pitch), CoC API + player profile | Check `data/game_stats.json` against the wiki; CoC API → player profile |
+| **P2 (ML)** | M1 detector + M2 grid mapping | Merge Roboflow datasets, train YOLO nano on Colab ([ml/README.md](ml/README.md)) |
+| **P3 (Python)** | M3 engine + OR-Tools upgrade solver | Tune `engine/simulator.py`; start the Village Room solver |
+| **P4 (LLM/agents)** | M4 agents + M5 backend | Replace the rule-based `agents/battle_flow.py` with LangGraph + Gemini |
+| **P5 (React)** | M6 dashboard | Next.js app drawing the base on a canvas ([frontend/README.md](frontend/README.md)) |
+
+## Setup (every laptop)
+
+```bash
+git clone <repo-url> && cd warmind
+python -m venv .venv
+.venv\Scripts\activate            # Windows   (macOS/Linux: source .venv/bin/activate)
+pip install -r requirements.txt
+copy .env.example .env            # then fill in your own keys
+uvicorn backend.main:app --reload --port 8000
+```
+
+Open **http://localhost:8000/viewer**, pick a base, click **Run Battle Room**. You should see the heatmap and a troop path, then the agents reject Hog Riders and verify P.E.K.K.A.
+
+Check your keys: `python scripts/check_keys.py "#YOURTAG"`
+
+## Rules we agreed in hour 0
+
+**Data formats are frozen.** [shared/schemas.py](shared/schemas.py) is the contract between modules. Don't change it without telling the leader.
+- Grid is 44×44. A building's `x,y` is its **top-left tile**. Heatmap and trap map are indexed `[y][x]`.
+- A building's `type` must be a key in [data/game_stats.json](data/game_stats.json) (e.g. `inferno_tower`). Its `id` is the type plus a number (`inferno_tower_1`).
+- Walls are a list of tiles, not buildings.
+- **Agents never make up numbers.** Every `AgentEvent` cites `evidence` (`source` + `ref`) from a tool result.
+
+**Git**
+- Work on your own branch (`ml`, `engine`, `agents`, `frontend`, `leader`). Merge to `main` only when the viewer still works.
+- Never commit `.env` or API keys.
+
+**Check-ins:** 5 minutes at hours **5, 8, 13, 17, 20**. Each person says what works, what's blocked, and what's next.
+
+**Scope:** no extras until must-haves 1–4 work from start to finish. **Code freeze at hour 20.**
+
+## Phase checkpoints
+
+| Phase | Hours | Done when |
+|---|---|---|
+| 0. Kickoff | 0–1 | Every laptop shows the viewer; CoC profile returns; Gemini keys work |
+| 1. Parallel start | 1–5 | First trained detector |
+| 2. First full run | 5–8 | Base → engine → agents → UI works (with real Gemini agents) |
+| 3. Both scenarios | 8–13 | Detector + grid live, reject/fix loop, Village Room + solver |
+| 4. Production polish | 13–17 | Base editor, evaluation page, Langfuse, Docker, error handling |
+| 5. Extras + freeze | 17–21 | War board, retrain, polish → freeze |
+| 6. Pitch | 21–24 | Demo rehearsed 3×, backup video, slides |
+
+## Repo map
+
+```
+shared/schemas.py        data contracts (BaseLayout, SimResult, AgentEvent, PlayerProfile)
+data/game_stats.json     troop + defense stats (placeholders until verified)
+data/demo_bases/         3 demo bases (regenerate: python -m data.make_demo_bases)
+engine/                  heatmap, trap map, CC range, A* paths, damage, wall compartments
+agents/battle_flow.py    Scout → Tactician ⇄ Critic (max 3) → Chief  (rule-based for now)
+backend/main.py          FastAPI + WebSocket
+frontend/dev_viewer.html throwaway viewer at /viewer (safety net)
+ml/                      detector training notes
+scripts/check_keys.py    Phase 0 key check
+```

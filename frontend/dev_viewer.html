@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WarMind dev viewer</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 16px; background: #14111c; color: #eee; }
+  .row { display: flex; gap: 16px; align-items: flex-start; }
+  canvas { background: #2b4a2b; border: 1px solid #555; }
+  #log { width: 460px; height: 704px; overflow-y: auto; background: #1e1a29; padding: 8px; border-radius: 6px; }
+  .ev { margin: 6px 0; padding: 6px 8px; border-left: 4px solid #888; background: #262036; border-radius: 4px; }
+  .reject { border-color: #e5484d; } .approve { border-color: #46a758; } .propose { border-color: #f5a524; }
+  .ev small { color: #aaa; display: block; margin-top: 3px; }
+  button, select { font: inherit; padding: 4px 10px; }
+</style>
+</head>
+<body>
+<h2>WarMind dev viewer <small style="color:#999">(top-down grid; the real UI is Next.js + Konva)</small></h2>
+<p>
+  <select id="base"></select>
+  <button id="run">Run Battle Room</button>
+  <label><input type="checkbox" id="showHeat" checked> heatmap</label>
+  <label><input type="checkbox" id="showTrap"> trap map</label>
+</p>
+<div class="row">
+  <canvas id="c" width="704" height="704"></canvas>
+  <div id="log"></div>
+</div>
+<script>
+const T = 16, N = 44, ctx = document.getElementById('c').getContext('2d');
+let base = null, sim = null;
+
+async function loadBases() {
+  const ids = await (await fetch('/api/bases')).json();
+  document.getElementById('base').innerHTML = ids.map(i => `<option>${i}</option>`).join('');
+  await loadBase();
+}
+async function loadBase() {
+  const id = document.getElementById('base').value;
+  base = await (await fetch(`/api/bases/${id}`)).json();
+  sim = await (await fetch(`/api/bases/${id}/simulate`, {method: 'POST',
+    headers: {'Content-Type': 'application/json'}, body: JSON.stringify({troops: ['hog_rider'], drop: [2, 22]})})).json();
+  draw();
+}
+function draw() {
+  ctx.clearRect(0, 0, 704, 704);
+  const heat = document.getElementById('showHeat').checked, trap = document.getElementById('showTrap').checked;
+  const max = Math.max(...sim.heatmap.flat(), 1);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    if (heat && sim.heatmap[y][x]) { ctx.fillStyle = `rgba(229,72,77,${0.75 * sim.heatmap[y][x] / max})`; ctx.fillRect(x*T, y*T, T, T); }
+    if (trap && sim.trap_map[y][x]) { ctx.fillStyle = `rgba(245,165,36,${sim.trap_map[y][x]})`; ctx.fillRect(x*T, y*T, T, T); }
+  }
+  ctx.fillStyle = '#777'; base.walls.forEach(([x, y]) => ctx.fillRect(x*T+3, y*T+3, T-6, T-6));
+  ctx.font = '9px sans-serif';
+  base.buildings.forEach(b => {
+    ctx.fillStyle = '#d9c9a3'; ctx.fillRect(b.x*T+1, b.y*T+1, b.size*T-2, b.size*T-2);
+    ctx.fillStyle = '#222'; ctx.fillText(b.type.slice(0, 6), b.x*T+3, b.y*T+11);
+  });
+  if (sim.cc_range) { const [cx, cy] = sim.cc_range.center; ctx.strokeStyle = '#8e4ec6'; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.arc(cx*T, cy*T, sim.cc_range.radius*T, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.strokeStyle = '#3e9eff'; ctx.lineWidth = 3;
+  sim.paths.forEach(p => { ctx.beginPath(); p.tiles.forEach(([x, y], i) => i ? ctx.lineTo(x*T+8, y*T+8) : ctx.moveTo(x*T+8, y*T+8)); ctx.stroke(); });
+  ctx.lineWidth = 1;
+}
+function runBattle() {
+  const log = document.getElementById('log'); log.innerHTML = '';
+  const ws = new WebSocket(`ws://${location.host}/ws/battle/${document.getElementById('base').value}`);
+  ws.onmessage = m => {
+    const e = JSON.parse(m.data);
+    const ev = e.evidence.map(x => `${x.source}:${x.ref}`).join(', ');
+    log.insertAdjacentHTML('beforeend', `<div class="ev ${e.type}"><b>${e.agent}</b> · ${e.type}${e.round ? ' · round ' + e.round : ''}<br>${e.text}<small>evidence: ${ev || 'none'}</small></div>`);
+    log.scrollTop = log.scrollHeight;
+  };
+}
+document.getElementById('base').onchange = loadBase;
+document.getElementById('run').onclick = runBattle;
+document.getElementById('showHeat').onchange = draw;
+document.getElementById('showTrap').onchange = draw;
+loadBases();
+</script>
+</body>
+</html>

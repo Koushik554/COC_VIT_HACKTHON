@@ -1,0 +1,41 @@
+{
+  "_note": "STARTER VALUES - M7 must verify every number against the Clash of Clans wiki in hours 1-4, then set verified=true. Ranges in tiles, dps is a single representative max-level-for-TH14 value.",
+  "defenses": {
+    "cannon":         {"size": 3, "range_min": 0, "range": 9,  "targets": "ground",  "dps": 160, "verified": false},
+    "archer_tower":   {"size": 3, "range_min": 0, "range": 10, "targets": "both",    "dps": 150, "verified": false},
+    "mortar":         {"size": 3, "range_min": 4, "range": 11, "targets": "ground",  "dps": 30,  "splash": 1.5, "verified": false},
+    "air_defense":    {"size": 3, "range_min": 0, "range": 10, "targets": "air",     "dps": 400, "verified": false},
+    "wizard_tower":   {"size": 3, "range_min": 0, "range": 7,  "targets": "both",    "dps": 80,  "splash": 1.0, "verified": false},
+    "air_sweeper":    {"size": 2, "range_min": 0, "range": 15, "targets": "air",     "dps": 0,   "verified": false},
+    "hidden_tesla":   {"size": 2, "range_min": 0, "range": 7,  "targets": "both",    "dps": 150, "verified": false},
+    "bomb_tower":     {"size": 3, "range_min": 0, "range": 6,  "targets": "ground",  "dps": 70,  "splash": 1.5, "verified": false},
+    "x_bow":          {"size": 3, "range_min": 0, "range": 14, "targets": "ground",  "dps": 190, "verified": false},
+    "inferno_tower":  {"size": 2, "range_min": 0, "range": 9,  "targets": "both",    "dps": 300, "verified": false},
+    "eagle_artillery":{"size": 4, "range_min": 7, "range": 50, "targets": "ground",  "dps": 150, "verified": false},
+    "scattershot":    {"size": 3, "range_min": 3, "range": 10, "targets": "both",    "dps": 150, "verified": false}
+  },
+  "non_defense": {
+    "town_hall":     {"size": 4},
+    "clan_castle":   {"size": 3, "troop_range": 12},
+    "gold_storage":  {"size": 3},
+    "elixir_storage":{"size": 3},
+    "dark_storage":  {"size": 3},
+    "gold_mine":     {"size": 3},
+    "elixir_collector": {"size": 3},
+    "army_camp":     {"size": 4},
+    "barracks":      {"size": 3},
+    "laboratory":    {"size": 3},
+    "builder_hut":   {"size": 2},
+    "wall":          {"size": 1}
+  },
+  "troops": {
+    "barbarian":    {"hp": 200,  "dps": 40,  "speed": 16, "air": false, "housing": 1,  "target": "any",       "verified": false},
+    "archer":       {"hp": 80,   "dps": 35,  "speed": 24, "air": false, "housing": 1,  "target": "any",       "verified": false},
+    "giant":        {"hp": 2000, "dps": 70,  "speed": 12, "air": false, "housing": 5,  "target": "defenses",  "verified": false},
+    "wall_breaker": {"hp": 70,   "dps": 0,   "speed": 24, "air": false, "housing": 2,  "target": "walls",     "verified": false},
+    "hog_rider":    {"hp": 1000, "dps": 200, "speed": 24, "air": false, "housing": 5,  "target": "defenses",  "jumps_walls": true, "verified": false},
+    "balloon":      {"hp": 800,  "dps": 300, "speed": 10, "air": true,  "housing": 5,  "target": "defenses",  "verified": false},
+    "dragon":       {"hp": 3800, "dps": 300, "speed": 16, "air": true,  "housing": 20, "target": "any",       "verified": false},
+    "pekka":        {"hp": 7000, "dps": 600, "speed": 16, "air": false, "housing": 25, "target": "any",       "verified": false}
+  }
+}

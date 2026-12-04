@@ -1,0 +1,16 @@
+services:
+  backend:
+    build: .
+    ports: ["8000:8000"]
+    env_file: .env
+    volumes:
+      - ./data:/app/data          # demo bases, stats, SQLite profile db
+  # Uncomment once P5 has created the Next.js app in ./frontend/web
+  # frontend:
+  #   image: node:20
+  #   working_dir: /app
+  #   command: sh -c "npm install && npm run dev"
+  #   volumes: ["./frontend/web:/app"]
+  #   ports: ["3000:3000"]
+  #   environment:
+  #     NEXT_PUBLIC_API_URL: http://localhost:8000
