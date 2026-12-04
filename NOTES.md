@@ -42,8 +42,8 @@ forgets your troop levels, and suggests upgrading a hero right before Clan War L
 | **Evaluation page data** (`/api/eval`) | ✅ | all numbers measured live, none typed in |
 | **Replay mode** (demo safety net) | ✅ | replays the last saved agent run |
 | **Security hardening** | ✅ | 12 attack types blocked, each with a test |
-| **LLM agents** (LangGraph + Gemini) | ✅ live | Tactician/Critic/Chief reason with Gemini; numbers still only from the simulator |
-| **Automated tests** | ✅ **47 passing** | `python -m tests.test_backend` |
+| **LLM agents** (LangGraph + Gemini) | ✅ live | Battle: Tactician/Critic/Chief. Village: Economy agent focuses upgrades on the player's goal, Chief explains. Numbers only from the simulator/solver |
+| **Automated tests** | ✅ **51 passing** | `python -m tests.test_backend` |
 
 ---
 
@@ -141,19 +141,21 @@ Every item below has an automated test that **actually performs the attack** and
 | Gemini call | ~6–10 s | builder screenshot end to end: 9.5 s |
 | Base screenshot scan (Gemini) | ~31–35 s | YOLO will be far faster |
 | Detector mAP | *not trained yet* | P2 training now; the page says so honestly |
-| Automated tests | **47 passing** | features + attacks + LLM agent guards |
+| Automated tests | **51 passing** | features + attacks + LLM agent guards |
 
 ---
 
 ## 8. Honest limitations (say these before the reviewer finds them)
 
-1. **The LLM can still be wrong about game facts in its advice** (in one run the Chief suggested a poison spell,
-   which TH5 doesn't have). It can't invent *numbers* (code removes them) or approve a plan the engine rejects,
-   but its words are advice. Fix: pass the Chief the list of spells the Town Hall has.
-   Free-tier Gemini hits rate limits (429); the backup model takes over, then rule-based agents.
+1. **The LLM's advice is words, and words can be wrong.** It can't invent numbers (code removes them),
+   approve a plan the engine rejects, or name a spell the Town Hall can't brew (code drops that step), but
+   tactics advice is still advice. Free-tier Gemini hits rate limits (429); the backup model takes over,
+   then rule-based agents. Leave about a minute between live battles in the demo.
 2. **Gemini mislabels some buildings** (about 3–4 of 38 per scan, and it varies run to run). The count check flags them; YOLO is the real fix.
 3. **Walls come out with gaps**, so wall compartments rarely close on scanned bases. Editor fix for now; a YOLO wall class later.
-4. **Game numbers are placeholders** (`verified: false` in `data/game_stats.json`). The engine aims to be *consistent and explainable*, not exact.
+4. **Game numbers are not yet checked against the wiki** (`verified: false`). The wiki blocks automated reading,
+   so the check is manual: [data/STATS_CHECKLIST.md](data/STATS_CHECKLIST.md) (TH5 first). The engine aims to be
+   *consistent and explainable*, not exact.
 5. **The frontend is in progress.** Today's visuals come from a developer test page (`/viewer`).
 6. **Player profiles need our CoC API key** (pending); tested with a fake player so far.
 
@@ -187,14 +189,14 @@ to the base editor. Nothing crashes: errors give a clear message.
 
 | Who | Owns | Next |
 |---|---|---|
-| Leader | integration, game data, demo, pitch, CoC API | CoC key; check stats against the wiki; demo script |
+| Leader | integration, game data, demo, pitch, CoC API | CoC key; [stats checklist](data/STATS_CHECKLIST.md) (or hand to P3); demo script |
 | P2 (ML) | detector + grid mapping | train YOLO ([ml/README.md](ml/README.md)) → `best.pt` + `metrics.json` |
 | P3 (engine) | simulator + solver | tune with verified stats |
-| P4 (agents/backend) | LLM agents | Battle agents done (`agents/battle_graph.py`); next: Village Economy agent + spell list for the Chief |
+| P4 (agents/backend) | LLM agents | Battle + Village agents done; next: help P5 wire the WebSocket and Village goal box |
 | P5 (frontend) | dashboard | Battle Room, Village Room, editor, evaluation page ([frontend/README.md](frontend/README.md)) |
 
 **Plan phases:** Phase 0 (kickoff) ✅ except CoC key · Backend for phases 1–3 ✅ ·
-Next: Village LLM agent, frontend, trained detector → then Phase 4 polish (Docker check).
+Next: frontend, trained detector, stats checklist, CoC key → then Phase 4 polish (Docker optional).
 
 ---
 
@@ -209,3 +211,4 @@ Next: Village LLM agent, frontend, trained detector → then Phase 4 polish (Doc
 | 2026-12-04 | Screenshot → base scan; TH5 support; real enemy base `demo_04`; simulator fixes (defenses die, army size, best side) |
 | 2026-12-04 | `/api/eval`, YOLO hook-up, Gemini pre-labelling for training, Langfuse tracing; 42 tests |
 | 2026-12-04 | **P4: LLM battle agents** (LangGraph + Gemini) with engine guard, digit filter, step-by-step rule fallback; Langfuse spans per agent + guardrail events; 47 tests |
+| 2026-12-04 | Langfuse live (US region); startup warm-up (first battle 15.8 s → 2 s); spell list + Chief spell check; **Village Economy agent** (goal → focus, Chief explains); stats checklist; 51 tests |

@@ -42,6 +42,23 @@
     "dragon":       {"hp": 3800, "dps": 300, "speed": 16, "air": true,  "housing": 20, "target": "any",       "unlock_th": 7, "verified": false},
     "pekka":        {"hp": 7000, "dps": 600, "speed": 16, "air": false, "housing": 25, "target": "any",       "unlock_th": 8, "verified": false}
   },
+  "spells": {
+    "_note": "unlock_th = first Town Hall that can brew it. From memory: M7 verifies against the wiki.",
+    "lightning":    {"unlock_th": 5,  "verified": false},
+    "healing":      {"unlock_th": 6,  "verified": false},
+    "rage":         {"unlock_th": 7,  "verified": false},
+    "poison":       {"unlock_th": 8,  "verified": false},
+    "earthquake":   {"unlock_th": 8,  "verified": false},
+    "jump":         {"unlock_th": 9,  "verified": false},
+    "haste":        {"unlock_th": 9,  "verified": false},
+    "skeleton":     {"unlock_th": 9,  "verified": false},
+    "freeze":       {"unlock_th": 10, "verified": false},
+    "clone":        {"unlock_th": 10, "verified": false},
+    "bat":          {"unlock_th": 10, "verified": false},
+    "invisibility": {"unlock_th": 11, "verified": false},
+    "overgrowth":   {"unlock_th": 12, "verified": false},
+    "recall":       {"unlock_th": 13, "verified": false}
+  },
   "th_overrides": {
     "5": {
       "_note": "Max levels a TH5 can have: cannon/archer tower L6, mortar L3, air defense L3, wizard tower L2; lab-capped troops. Values approximate.",

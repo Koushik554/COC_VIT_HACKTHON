@@ -25,9 +25,9 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel
 
 from agents.battle_flow import CANDIDATES, DAMAGE_LIMIT, MAX_ROUNDS, SIDES, best_side, candidates_for
-from backend.llm import LLMUnavailable, generate_json, untrusted
+from backend.llm import LLMUnavailable, generate_json, untrusted, words_only
 from backend.tracing import observe, update
-from engine.simulator import _hits, cc_range, defenses, stats_for
+from engine.simulator import STATS, _hits, cc_range, defenses, spells_available, stats_for
 from shared.schemas import AgentEvent, BaseLayout, Evidence
 
 ARMY_LABEL = {"+".join(t): label for t, label in CANDIDATES}
@@ -35,13 +35,6 @@ FALLBACK_NOTE = " (rule-based: AI unavailable)"
 
 
 # ---------------- helpers ----------------
-def words_only(text: str, limit: int = 300) -> str:
-    """Keep only sentences without digits (numbers must come from tools), strip markup, cap length."""
-    text = re.sub(r"[<>`*_#\[\]]", "", str(text)).strip()
-    sentences = re.split(r"(?<=[.!?])\s+", text)
-    return " ".join(s for s in sentences if s and not re.search(r"\d", s))[:limit].strip()
-
-
 def scout_facts(layout: BaseLayout) -> dict:
     defs = stats_for(layout.town_hall)[0]
     shooters = defenses(layout)
@@ -56,6 +49,7 @@ def scout_facts(layout: BaseLayout) -> dict:
         "wall_compartments": len(layout.compartments),
         "clan_castle_central": bool(cc and math.dist(cc.center, mid) <= 6),
         "armies_available": ["+".join(t) for t, _ in candidates_for(layout.town_hall)],
+        "spells_available": spells_available(layout.town_hall),
     }
 
 
@@ -80,6 +74,18 @@ class _CriticOut(BaseModel):
 
 class _ChiefOut(BaseModel):
     steps: list[str]
+
+
+ALL_SPELLS = [n for n in STATS.get("spells", {}) if not n.startswith("_")]
+
+
+def _bad_spell(step: str, facts: dict) -> bool:
+    """Code check on the model's advice: drop a step that names a spell this Town Hall can't brew.
+    Only counts when the step talks about spells ("hogs jump the walls" is not a Jump Spell)."""
+    low = step.lower()
+    if "spell" not in low:
+        return False
+    return any(re.search(rf"\b{sp}\b", low) and sp not in facts["spells_available"] for sp in ALL_SPELLS)
 
 
 def _history(tried: list) -> str:
@@ -202,12 +208,13 @@ def chief(state: State) -> dict:
         out = generate_json(
             "You are the Chief of a Clash of Clans war room. Give the player three or four short deployment "
             "steps for the chosen plan, using the warnings (for example how to deal with Clan Castle troops). "
-            "Words only, no numbers.",
+            "Only mention spells from spells_available and troops in the plan's army; if no spells are "
+            "available, use troops only. Words only, no numbers.",
             _ChiefOut, purpose="chief",
             parts=[untrusted("plan", json.dumps({"army": plan["army"], "side": plan["side"],
                                                  "warnings": plan["warnings"]})),
                    untrusted("base_facts", json.dumps(state["facts"]))])
-        steps = [s for s in (words_only(x, 160) for x in out.steps[:4]) if s]
+        steps = [s for s in (words_only(x, 160) for x in out.steps[:4]) if s and not _bad_spell(s, state["facts"])]
     except LLMUnavailable:
         note = FALLBACK_NOTE
     how = (" How to attack: " + " ".join(f"{i}) {s}" for i, s in enumerate(steps, 1))) if steps else ""

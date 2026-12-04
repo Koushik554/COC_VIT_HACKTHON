@@ -25,7 +25,7 @@ npm run dev   # http://localhost:3000 (backend CORS already allows it)
 | `POST /api/upload/base?town_hall=N` (multipart `file`) | scans an enemy screenshot → `{base_id, detector: "yolo"\|"gemini", layout, warnings, detected}`; show the warnings, then open the base in the editor |
 | `POST /api/upload/builder` (multipart `file`) | builder-menu screenshot → `suggested_edit` to pre-fill the profile edit form |
 | `GET /api/eval` | evaluation page data: `evidence.percent`, `gemini` latency per purpose, `latency` per endpoint, `detector` (mAP or a `status`), `grid_mapper` |
-| `POST /api/village/{tag}/plan` (optional body `{"start": ISO time}`) | Village Room: `schedule` (hours from `start`, `lane` = builder number, `moved_for_war`), `unscheduled`, `war_windows`, `verified`, `events` |
+| `POST /api/village/{tag}/plan` (optional body `{"start": ISO time, "goal": "attack with balloons"}`, goal ≤ 200 chars) | Village Room: `schedule` (hours from `start`, `lane` = builder number, `moved_for_war`), `unscheduled`, `war_windows`, `verified`, `focus` (task ids the Economy agent prioritised for the goal), `events` |
 
 Shapes: `shared/schemas.py`. Grids are `[y][x]`, 44×44. Full interactive docs: http://localhost:8000/docs
 

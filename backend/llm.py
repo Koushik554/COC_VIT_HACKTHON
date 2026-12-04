@@ -67,6 +67,18 @@ def _get_client():
     return _client
 
 
+def agents_use_llm() -> bool:
+    """Agents reason with Gemini when a key is set and WARMIND_AGENTS isn't 'rules'."""
+    return bool(os.environ.get("GEMINI_API_KEY")) and os.environ.get("WARMIND_AGENTS", "llm") == "llm"
+
+
+def words_only(text: str, limit: int = 300) -> str:
+    """Keep only sentences without digits (numbers must come from tools), strip markup, cap length."""
+    text = re.sub(r"[<>`*_#\[\]]", "", str(text)).strip()
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    return " ".join(s for s in sentences if s and not re.search(r"\d", s))[:limit].strip()
+
+
 def untrusted(name: str, text: str) -> str:
     """Wrap untrusted text so the model can tell data from instructions.
     Any look-alike tags inside the text are neutralised so it can't 'close' the block early."""

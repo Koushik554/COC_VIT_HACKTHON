@@ -8,7 +8,6 @@ M4 replaces the bodies with a LangGraph + Gemini graph but MUST keep:
 """
 from __future__ import annotations
 
-import os
 from typing import Iterator
 
 from engine.simulator import simulate, troops_available
@@ -45,7 +44,8 @@ def candidates_for(th: int) -> list:
 def run_battle(layout: BaseLayout) -> Iterator[AgentEvent]:
     """LLM agents (LangGraph + Gemini) when a Gemini key is configured, else the rule-based agents.
     Both obey the same evidence rule; the LLM flow also falls back to rules step by step on an outage."""
-    if os.environ.get("GEMINI_API_KEY") and os.environ.get("WARMIND_AGENTS", "llm") == "llm":
+    from backend.llm import agents_use_llm
+    if agents_use_llm():
         from agents.battle_graph import run_battle_llm
         return run_battle_llm(layout)
     return run_battle_rules(layout)

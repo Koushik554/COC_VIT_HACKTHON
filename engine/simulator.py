@@ -43,6 +43,10 @@ def troops_available(th: int) -> set[str]:
     return {name for name, st in TROOPS.items() if st.get("unlock_th", 1) <= th}
 
 
+def spells_available(th: int) -> list[str]:
+    return sorted(n for n, st in STATS.get("spells", {}).items() if not n.startswith("_") and st["unlock_th"] <= th)
+
+
 DANGEROUS = {"inferno_tower", "x_bow", "eagle_artillery", "scattershot", "bomb_tower"}
 
 Grid = list[list[float]]

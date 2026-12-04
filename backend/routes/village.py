@@ -5,7 +5,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from agents.village_flow import plan_village
 from backend import db, metrics
@@ -19,6 +19,7 @@ router = APIRouter(prefix="/api/village", tags=["village"])
 class PlanRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     start: datetime | None = None  # plan "as if now were"; for demos/tests. Default: now (UTC)
+    goal: str | None = Field(None, max_length=200)  # e.g. "attack with balloons"; untrusted, fenced in the prompt
 
     @field_validator("start")
     @classmethod
@@ -41,7 +42,7 @@ def plan(tag: str, req: PlanRequest | None = None) -> dict:
     start = (req.start if req and req.start else datetime.now(timezone.utc))
     t0 = time.monotonic()
     with observe("village_plan", as_type="agent", input={"tag": tag}) as obs:
-        result = plan_village(PlayerProfile.model_validate_json(raw), start)
+        result = plan_village(PlayerProfile.model_validate_json(raw), start, req.goal if req else None)
         update(obs, output={"events": result["events"], "verified": result["verified"]})
     metrics.record("village_plan", time.monotonic() - t0)
     return result
