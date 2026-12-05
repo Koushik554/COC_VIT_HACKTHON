@@ -1,0 +1,7 @@
+{
+  "title": "warmind",
+  "id": "koushikbeekam/warmind",
+  "licenses": [{"name": "other"}],
+  "subtitle": "Clash of Clans buildings, YOLO format, WarMind class list",
+  "description": "Merged from two Roboflow Universe datasets: clash-of-clans-vnd0y v19 (MIT) and detection-clash-of-clans v2 (CC BY 4.0), converted to the WarMind 25-class list by ml/prepare_dataset.py."
+}

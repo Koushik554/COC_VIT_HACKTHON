@@ -12,3 +12,4 @@ ml/datasets/
 ml/runs/
 *.pt
 !ml/weights/best.pt
+ml/kaggle/train_colab.ipynb
